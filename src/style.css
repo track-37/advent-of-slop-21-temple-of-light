@@ -208,6 +208,25 @@ body {
   cursor: pointer;
 }
 
+.ins-view {
+  margin-top: 10px;
+}
+
+.ins-cap {
+  font-size: 10.5px;
+  color: #8f98a3;
+  margin-bottom: 4px;
+  letter-spacing: 0.3px;
+}
+
+.ins-view canvas {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #000;
+  display: block;
+}
+
 #delBtn {
   color: #ff9d8a;
   border-color: rgba(255, 110, 80, 0.4) !important;

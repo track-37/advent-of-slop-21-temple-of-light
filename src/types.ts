@@ -82,3 +82,14 @@ export interface ScreenField {
   /** physical extent of the grid, mm */
   sizeMM: number;
 }
+
+/** An aperture a ray passed through before reaching a screen/plate. */
+export interface FieldEvent {
+  kind: 'slit' | 'doubleSlit' | 'aperture';
+  /** slit width or aperture diameter, mm (true physical value) */
+  a: number;
+  /** double-slit centre separation, mm */
+  sep: number;
+  /** distance travelled from this event to the screen, mm */
+  dist: number;
+}

@@ -1,5 +1,6 @@
-import type { Part, Ray } from '../types';
+import type { Part, Ray, FieldEvent } from '../types';
 import { BENCH, LASER_ANCHOR } from '../state';
+import { glassIndex } from './fields';
 
 /**
  * Round-1 engine: coherent geometric ray tracing.
@@ -34,6 +35,12 @@ export interface TraceHit {
   phase: number;
   power: number;
   partId: number | null;
+  /** beam 1/e² radius at the hit, mm */
+  width: number;
+  /** sine of the incidence angle against the screen's length axis */
+  sinInc: number;
+  /** apertures passed along the way, nearest first */
+  events: FieldEvent[];
 }
 
 export interface TraceResult {
@@ -112,9 +119,11 @@ function buildSegments(parts: Part[]): Seg[] {
     }
     const hl = elementHalfLen(p);
     if (hl <= 0) continue;
-    // surface runs perpendicular to the part's angle (normal = angle)
-    const tx = -Math.sin(p.angle);
-    const ty = Math.cos(p.angle);
+    // surface runs perpendicular to the part's angle (normal = angle);
+    // the cube BS instead intersects on its internal coating diagonal
+    const surfA = p.kind === 'beamsplitter' ? p.angle + Math.PI / 4 : p.angle;
+    const tx = -Math.sin(surfA);
+    const ty = Math.cos(surfA);
     segs.push({
       ax: p.x - tx * hl,
       ay: p.y - ty * hl,
@@ -222,9 +231,10 @@ export function trace(state: {
     x: number; y: number; dx: number; dy: number;
     amp: number; phase: number; power: number; width: number;
     polar: number; gen: number;
+    events: FieldEvent[];
   }
   const queue: Pending[] = [
-    { x: ox, y: oy, dx, dy, amp: 1, phase: 0, power: state.laser.power, width: 0.9, polar: 0, gen: 0 },
+    { x: ox, y: oy, dx, dy, amp: 1, phase: 0, power: state.laser.power, width: 2.2, polar: 0, gen: 0, events: [] },
   ];
 
   let guard = 0;
@@ -239,6 +249,8 @@ export function trace(state: {
       const hit = nearestHit(x, y, dx, dy, segs, EPS);
       const clipT = benchClip(x, y, dx, dy);
       const endT = hit !== null && hit.t <= clipT ? hit.t : clipT;
+      // apertures on this path age as the ray travels
+      for (const ev of p.events) ev.dist += endT;
 
       if (hit === null || hit.t > clipT) {
         // runs off the bench
@@ -286,10 +298,12 @@ export function trace(state: {
           }
           const glassOPD = 6.35; // ~12.7 mm of N-BK7, both ports
           const childPhase = phase + k * glassOPD;
+          const childEvents = p.events.map((e) => ({ ...e }));
           queue.push({
             x: hx + dx * EPS, y: hy + dy * EPS, dx, dy,
             amp: amp * Math.SQRT1_2, phase: childPhase,
             power: power * 0.5, width, polar, gen: gen + 1,
+            events: childEvents,
           });
           // reflected port: mirror about the diagonal coating normal
           // (coating runs along the cube diagonal; approximate with the
@@ -303,6 +317,7 @@ export function trace(state: {
             x: hx + rdx * EPS, y: hy + rdy * EPS, dx: rdx, dy: rdy,
             amp: amp * Math.SQRT1_2, phase: childPhase,
             power: power * 0.5, width, polar, gen: gen + 1,
+            events: p.events.map((e) => ({ ...e })),
           });
           absorbed = true;
           break;
@@ -326,18 +341,24 @@ export function trace(state: {
         }
         case 'aperture': {
           const r = (part.params.diameter ?? 2) / 2;
-          if (Math.abs(u) > r) absorbed = true;
+          if (Math.abs(u) > r + width / 2) absorbed = true;
+          else if (p.events.length < 2) p.events.push({ kind: 'aperture', a: r * 2, sep: 0, dist: 0 });
           break;
         }
         case 'slit': {
-          const gap = Math.max(1.2, Math.min(10, (part.params.width ?? 0.2) / 100));
-          if (Math.abs(u) > gap / 2) absorbed = true;
+          const aMM = (part.params.width ?? 50) / 1000; // µm → mm, true value
+          const tol = aMM / 2 + width / 2;
+          if (Math.abs(u) > tol) absorbed = true;
+          else if (p.events.length < 2) p.events.push({ kind: 'slit', a: aMM, sep: 0, dist: 0 });
           break;
         }
         case 'doubleSlit': {
-          const gap = Math.max(0.9, Math.min(6, (part.params.width ?? 0.05) / 100));
-          const sep = Math.max(3, Math.min(16, (part.params.separation ?? 0.25) * 12));
-          if (Math.abs(Math.abs(u) - sep / 2) > gap / 2) absorbed = true;
+          const aMM = (part.params.width ?? 50) / 1000;
+          const sepMM = (part.params.separation ?? 250) / 1000;
+          const tol = aMM / 2 + width / 2;
+          const near = Math.min(Math.abs(u - sepMM / 2), Math.abs(u + sepMM / 2));
+          if (near > tol) absorbed = true;
+          else if (p.events.length < 2) p.events.push({ kind: 'doubleSlit', a: aMM, sep: sepMM, dist: 0 });
           break;
         }
         case 'grating': {
@@ -369,6 +390,7 @@ export function trace(state: {
               x: hx + nd.dx * EPS, y: hy + nd.dy * EPS, dx: nd.dx, dy: nd.dy,
               amp: amp * Math.sqrt(o.eta), phase, power: power * o.eta,
               width: width * 1.15, polar, gen: gen + 1,
+              events: p.events.map((e) => ({ ...e })),
             });
           }
           const nd = norm(ax * Math.sqrt(1 - top.dtm * top.dtm) + tx * top.dtm, ay * Math.sqrt(1 - top.dtm * top.dtm) + ty * top.dtm);
@@ -379,8 +401,8 @@ export function trace(state: {
           break;
         }
         case 'prism': {
-          // exact refraction through the triangle
-          const nGlass = part.params.glass === 1 ? 1.458 : 1.517;
+          // exact refraction through the triangle, Sellmeier dispersion
+          const nGlass = glassIndex(state.laser.lambda, part.params.glass ?? 0);
           const res = tracePrism(hx, hy, dx, dy, part, nGlass, segs);
           if (res === null) {
             absorbed = true;
@@ -439,7 +461,19 @@ export function trace(state: {
       }
 
       if (absorbed) {
-        hits.push({ x: hx, y: hy, lambda: state.laser.lambda, amplitude: amp, phase, power, partId: part.id });
+        if (part.kind === 'screen' || part.kind === 'plate') {
+          const tx = -Math.sin(part.angle);
+          const ty = Math.cos(part.angle);
+          hits.push({
+            x: hx, y: hy,
+            lambda: state.laser.lambda,
+            amplitude: amp, phase, power,
+            partId: part.id,
+            width,
+            sinInc: dx * tx + dy * ty,
+            events: p.events.map((e) => ({ ...e })),
+          });
+        }
         break;
       }
       if (!continueSame) {

@@ -16,7 +16,8 @@ import {
 import { drawTable } from './render/table';
 import { drawPart, drawSelection, partRadius } from './render/parts';
 import { drawHitGlows, drawRays } from './render/beams';
-import { trace } from './optics/trace';
+import { drawScreenPattern, renderScreenView, screenProfile } from './optics/fields';
+import { trace, type TraceHit } from './optics/trace';
 
 // ---------------------------------------------------------------- state ----
 
@@ -95,6 +96,7 @@ topbar.innerHTML = `
   <div class="brand">Temple of light<span>an optics table you can build</span></div>
   <label class="ctl">λ <input id="lambda" type="range" min="380" max="1100" step="0.1" value="632.8"><b id="lambdaVal">632.8 nm</b></label>
   <label class="ctl">Power <input id="power" type="range" min="0.5" max="50" step="0.5" value="5"><b id="powerVal">5 mW</b></label>
+  <label class="ctl">Coh <input id="coh" type="range" min="0.02" max="2" step="0.02" value="0.25"><b id="cohVal">0.25 m</b></label>
   <button id="snapBtn" class="toggle on" title="Snap parts to the 1/4-20 hole grid">Snap</button>
   <button id="beamBtn" class="toggle on" title="Show beams">Beams</button>
   <button id="helpBtn" class="toggle" title="How to use">?</button>
@@ -153,6 +155,8 @@ const lambdaInput = $<HTMLInputElement>('lambda');
 const powerInput = $<HTMLInputElement>('power');
 const lambdaVal = $<HTMLElement>('lambdaVal');
 const powerVal = $<HTMLElement>('powerVal');
+const cohInput = $<HTMLInputElement>('coh');
+const cohVal = $<HTMLElement>('cohVal');
 const snapBtn = $<HTMLButtonElement>('snapBtn');
 const beamBtn = $<HTMLButtonElement>('beamBtn');
 const helpBtn = $<HTMLButtonElement>('helpBtn');
@@ -164,6 +168,10 @@ lambdaInput.addEventListener('input', () => {
 powerInput.addEventListener('input', () => {
   state.laser.power = Number(powerInput.value);
   powerVal.textContent = `${state.laser.power.toFixed(1)} mW`;
+});
+cohInput.addEventListener('input', () => {
+  state.laser.coherenceM = Number(cohInput.value);
+  cohVal.textContent = `${state.laser.coherenceM.toFixed(2)} m`;
 });
 snapBtn.addEventListener('click', () => {
   state.snap = !state.snap;
@@ -182,6 +190,7 @@ help.addEventListener('click', (e) => {
 
 function updateInspector(): void {
   const p = partById(state, state.selectedId);
+  screenViewCanvas = null;
   if (p === null) {
     inspector.innerHTML = '';
     inspector.classList.remove('show');
@@ -199,6 +208,19 @@ function updateInspector(): void {
     </div>
   `;
   inspector.classList.add('show');
+  if (p.kind === 'screen' || p.kind === 'plate') {
+    const wrap = document.createElement('div');
+    wrap.className = 'ins-view';
+    const cap = document.createElement('div');
+    cap.className = 'ins-cap';
+    cap.textContent = p.kind === 'plate' ? 'plate exposure (live)' : 'live screen view, magnified';
+    const cv = document.createElement('canvas');
+    cv.width = 264;
+    cv.height = 176;
+    wrap.append(cap, cv);
+    inspector.appendChild(wrap);
+    screenViewCanvas = cv;
+  }
   const lockBtn = inspector.querySelector('#lockBtn');
   const delBtn = inspector.querySelector('#delBtn');
   if (lockBtn !== null) {
@@ -438,6 +460,10 @@ window.addEventListener('keydown', (e) => {
 
 // ---------------------------------------------------------------- frame ----
 
+let lastHits: TraceHit[] = [];
+let screenViewCanvas: HTMLCanvasElement | null = null;
+let frameNo = 0;
+
 function frame(ms: number): void {
   const t = ms / 1000;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -457,14 +483,41 @@ function frame(ms: number): void {
   drawTable(ctx);
 
   const res = trace(state);
+  lastHits = res.hits;
   if (state.showBeams) {
     drawRays(ctx, res.rays, state.laser.power);
     drawHitGlows(ctx, res.hits, state.laser.power);
   }
 
   for (const p of state.parts) drawPart(ctx, p, t);
+  // live pattern strips on screens and plates (edge-on card view)
+  for (const p of state.parts) {
+    if (p.kind !== 'screen' && p.kind !== 'plate') continue;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle);
+    drawScreenPattern(
+      ctx, p,
+      lastHits.filter((h) => h.partId === p.id),
+      state.laser.lambda,
+      state.laser.coherenceM,
+    );
+    ctx.restore();
+  }
   const sel = partById(state, state.selectedId);
   if (sel !== null) drawSelection(ctx, sel, cam.zoom);
+
+  // magnified inspector view, a few times per second
+  frameNo++;
+  if (screenViewCanvas !== null && sel !== null && frameNo % 4 === 0 &&
+      (sel.kind === 'screen' || sel.kind === 'plate')) {
+    renderScreenView(
+      screenViewCanvas,
+      lastHits.filter((h) => h.partId === sel.id),
+      state.laser.lambda,
+      state.laser.coherenceM,
+    );
+  }
 
   ctx.restore();
   requestAnimationFrame(frame);
@@ -476,4 +529,4 @@ updateInspector();
 requestAnimationFrame(frame);
 
 // debug handle for headless probes
-(globalThis as Record<string, unknown>).day21 = { state, trace, addPart, toWorld };
+(globalThis as Record<string, unknown>).day21 = { state, trace, addPart, toWorld, screenProfile, updateInspector };

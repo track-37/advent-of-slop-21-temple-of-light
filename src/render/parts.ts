@@ -140,10 +140,10 @@ export function drawPart(ctx: CanvasRenderingContext2D, part: Part, t: number): 
       drawAperture(ctx, part.params.diameter ?? 2);
       break;
     case 'slit':
-      drawSlit(ctx, part.params.width ?? 0.2);
+      drawSlit(ctx, part.params.width ?? 50);
       break;
     case 'doubleSlit':
-      drawDoubleSlit(ctx, part.params.width ?? 0.05, part.params.separation ?? 0.25);
+      drawDoubleSlit(ctx, part.params.width ?? 50, part.params.separation ?? 250);
       break;
     case 'grating':
       drawGrating(ctx, part.params.linesPerMM ?? 600);
@@ -254,13 +254,13 @@ function drawBSplit(ctx: CanvasRenderingContext2D): void {
   ctx.strokeStyle = GLASS_EDGE;
   ctx.lineWidth = 0.7;
   ctx.strokeRect(-6.35, -6.35, 12.7, 12.7);
-  // diagonal beamsplitting coating
+  // diagonal beamsplitting coating (anti-diagonal in local frame)
   ctx.strokeStyle = 'rgba(140,190,255,0.9)';
   ctx.lineWidth = 1.1;
   ctx.setLineDash([2.2, 1.6]);
   ctx.beginPath();
-  ctx.moveTo(-6.35, -6.35);
-  ctx.lineTo(6.35, 6.35);
+  ctx.moveTo(-6.35, 6.35);
+  ctx.lineTo(6.35, -6.35);
   ctx.stroke();
   ctx.setLineDash([]);
 }
@@ -338,8 +338,8 @@ function drawAperture(ctx: CanvasRenderingContext2D, diameterMM: number): void {
 
 function drawSlit(ctx: CanvasRenderingContext2D, widthUM: number): void {
   mountPlate(ctx, 12, 26);
-  // two jaws with a gap; visual gap exaggerated but proportional
-  const gap = Math.max(1.2, Math.min(10, widthUM / 100)); // µm → mm-ish, clamped
+  // two jaws with a gap; the true slit is µm-scale, drawn ×40 to be visible
+  const gap = Math.max(1.2, Math.min(12, (widthUM / 100) * 40));
   ctx.fillStyle = ANODISED;
   rr(ctx, -4, -12.5, 8, 12.5 - gap / 2, 1.5);
   ctx.fill();
@@ -357,10 +357,10 @@ function drawSlit(ctx: CanvasRenderingContext2D, widthUM: number): void {
   ctx.stroke();
 }
 
-function drawDoubleSlit(ctx: CanvasRenderingContext2D, widthUM: number, separationMM: number): void {
+function drawDoubleSlit(ctx: CanvasRenderingContext2D, widthUM: number, separationUM: number): void {
   mountPlate(ctx, 12, 30);
-  const gap = Math.max(0.9, Math.min(6, widthUM / 100));
-  const sep = Math.max(3, Math.min(16, separationMM * 12));
+  const gap = Math.max(0.9, Math.min(6, (widthUM / 100) * 40));
+  const sep = Math.max(3, Math.min(20, (separationUM / 100) * 40));
   ctx.fillStyle = ANODISED;
   // outer jaws
   rr(ctx, -4, -14.5, 8, 14.5 - sep / 2 - gap / 2, 1.5);

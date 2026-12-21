@@ -25,6 +25,8 @@ export interface LaserSettings {
   power: number;
   /** aiming angle, rad */
   angle: number;
+  /** coherence length, m (multimode HeNe ≈ 0.1–0.3) */
+  coherenceM: number;
 }
 
 export interface AppState {
@@ -45,7 +47,7 @@ export function makeState(): AppState {
     selectedId: null,
     snap: true,
     camera: { x: BENCH.w / 2, y: BENCH.h / 2, zoom: 1 },
-    laser: { lambda: 632.8, power: 5, angle: Math.PI / 6 },
+    laser: { lambda: 632.8, power: 5, angle: Math.PI / 6, coherenceM: 0.25 },
     showBeams: true,
   };
 }
@@ -62,9 +64,9 @@ export function defaultParams(kind: PartKind): Record<string, number> {
     case 'aperture':
       return { diameter: 2 };
     case 'slit':
-      return { width: 0.2, separation: 0 };
+      return { width: 50 };
     case 'doubleSlit':
-      return { width: 0.05, separation: 0.25 };
+      return { width: 50, separation: 250 };
     case 'grating':
       return { linesPerMM: 600, blaze: 1 };
     case 'nd':
