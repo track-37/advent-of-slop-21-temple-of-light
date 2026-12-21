@@ -38,6 +38,10 @@ export interface AppState {
   laser: LaserSettings;
   /** show beam glow */
   showBeams: boolean;
+  /** laser master switch */
+  laserOn: boolean;
+  /** breadboard finish */
+  finish: 'silver' | 'black';
 }
 
 export function makeState(): AppState {
@@ -49,6 +53,8 @@ export function makeState(): AppState {
     camera: { x: BENCH.w / 2, y: BENCH.h / 2, zoom: 1 },
     laser: { lambda: 632.8, power: 5, angle: Math.PI / 6, coherenceM: 0.25 },
     showBeams: true,
+    laserOn: true,
+    finish: 'silver',
   };
 }
 

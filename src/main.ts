@@ -3,6 +3,7 @@ import type { Part, PartKind } from './types';
 import {
   addPart,
   BENCH,
+  defaultParams,
   GRID_OFF,
   HOLE_PITCH,
   LASER_ANCHOR,
@@ -102,23 +103,52 @@ const ctx: CanvasRenderingContext2D = ctxMaybe;
 const topbar = document.createElement('div');
 topbar.id = 'topbar';
 topbar.innerHTML = `
-  <div class="brand">Temple of light<span>an optics table you can build</span></div>
-  <label class="ctl">λ <input id="lambda" type="range" min="380" max="1100" step="0.1" value="632.8"><b id="lambdaVal">632.8 nm</b></label>
-  <label class="ctl">Power <input id="power" type="range" min="0.5" max="50" step="0.5" value="5"><b id="powerVal">5 mW</b></label>
-  <label class="ctl">Coh <input id="coh" type="range" min="0.02" max="2" step="0.02" value="0.25"><b id="cohVal">0.25 m</b></label>
-  <button id="snapBtn" class="toggle on" title="Snap parts to the 1/4-20 hole grid">Snap</button>
-  <button id="beamBtn" class="toggle on" title="Show beams">Beams</button>
-  <button id="expBtn" class="toggle" title="Load a classic experiment">Experiments</button>
-  <button id="helpBtn" class="toggle" title="How to use">?</button>
+  <div class="plate-brass brand">Temple of light</div>
+  <div class="brand-sub">an optics table you can build · day 21</div>
+  <span class="spacer"></span>
+  <button id="snapBtn" class="btn-steel on" title="Snap parts to the 1/4-20 hole grid">⌗ Snap</button>
+  <button id="beamBtn" class="btn-steel on" title="Show beams">Beams</button>
+  <button id="finishBtn" class="btn-steel" title="Breadboard finish">☾ Black plate</button>
+  <button id="expBtn" class="btn-steel" title="Load a classic experiment">Experiments</button>
+  <button id="helpBtn" class="btn-steel" title="How to use">?</button>
 `;
 app.appendChild(topbar);
+
+// wood laser bar
+const woodbar = document.createElement('div');
+woodbar.id = 'woodbar';
+woodbar.innerHTML = `
+  <button id="laserSw" class="switch" role="switch" aria-checked="true" title="Laser master"><span class="knob"></span></button>
+  <span class="wb-label">Laser</span>
+  <label class="ctl">Power <input id="power" type="range" min="0.5" max="50" step="0.5" value="5"><span class="lcd" id="powerVal">5.0 mW</span></label>
+  <label class="ctl">λ <input id="lambda" class="spectrum" type="range" min="380" max="1100" step="0.1" value="632.8"><span class="lcd" id="lambdaVal">632.8 nm</span></label>
+  <label class="ctl">Coh <input id="coh" type="range" min="0.02" max="2" step="0.02" value="0.25"><span class="lcd" id="cohVal">0.25 m</span></label>
+  <span class="spacer"></span>
+  <button id="zoomOut" class="btn-steel sq" title="Zoom out">−</button>
+  <span class="lcd" id="zoomVal">100%</span>
+  <button id="zoomIn" class="btn-steel sq" title="Zoom in">+</button>
+`;
+app.appendChild(woodbar);
 
 const bin = document.createElement('div');
 bin.id = 'bin';
 for (const { kind, label } of BIN) {
   const b = document.createElement('button');
-  b.textContent = label;
+  b.className = 'tile';
   b.dataset.kind = kind;
+  const cv = document.createElement('canvas');
+  cv.width = 64;
+  cv.height = 64;
+  const c2 = cv.getContext('2d');
+  if (c2 !== null) {
+    c2.translate(32, 32);
+    const sc = kind === 'laser' ? 0.7 : kind === 'screen' || kind === 'plate' ? 0.4 : 1.3;
+    c2.scale(sc, sc);
+    drawPart(c2, { id: 0, kind, x: 0, y: 0, angle: 0, locked: false, params: defaultParams(kind) }, 0);
+  }
+  const lab = document.createElement('span');
+  lab.textContent = label;
+  b.append(cv, lab);
   b.addEventListener('click', () => {
     const w = toWorld(state.camera, cw, ch, cw / 2, ch / 2);
     const p = addPart(state, kind, w.x, w.y, 0);
@@ -238,6 +268,25 @@ cohInput.addEventListener('input', () => {
   state.laser.coherenceM = Number(cohInput.value);
   cohVal.textContent = `${state.laser.coherenceM.toFixed(2)} m`;
 });
+const laserSw = $<HTMLButtonElement>('laserSw');
+laserSw.addEventListener('click', () => {
+  state.laserOn = !state.laserOn;
+  laserSw.setAttribute('aria-checked', String(state.laserOn));
+});
+const finishBtn = $<HTMLButtonElement>('finishBtn');
+finishBtn.addEventListener('click', () => {
+  state.finish = state.finish === 'silver' ? 'black' : 'silver';
+  finishBtn.textContent = state.finish === 'silver' ? '☾ Black plate' : '☀ Silver plate';
+  finishBtn.classList.toggle('on', state.finish === 'black');
+});
+const zoomVal = $<HTMLElement>('zoomVal');
+function setZoom(z: number): void {
+  state.camera.zoom = clampZoom(z);
+  camTouched = true;
+  zoomVal.textContent = `${Math.round((state.camera.zoom / fitZoom) * 100)}%`;
+}
+$<HTMLButtonElement>('zoomIn').addEventListener('click', () => setZoom(state.camera.zoom * 1.3));
+$<HTMLButtonElement>('zoomOut').addEventListener('click', () => setZoom(state.camera.zoom / 1.3));
 snapBtn.addEventListener('click', () => {
   state.snap = !state.snap;
   snapBtn.classList.toggle('on', state.snap);
@@ -269,6 +318,7 @@ function updateInspector(): void {
     .map(([k, v]) => `${k} ${v}`)
     .join(' · ');
   inspector.innerHTML = `
+    <div class="ins-head">Inspector</div>
     <div class="ins-name">${KIND_NAMES[p.kind]} <em>${((p.angle * 180) / Math.PI).toFixed(0)}°</em></div>
     <div class="ins-params">${params || '—'}</div>
     <div class="ins-btns">
@@ -341,12 +391,13 @@ function resize(): void {
   canvas.height = Math.round(ch * dpr);
   canvas.style.width = `${cw}px`;
   canvas.style.height = `${ch}px`;
-  fitZoom = Math.min(cw / (BENCH.w + 90), ch / (BENCH.h + 130));
+  fitZoom = Math.min(cw / (BENCH.w + 90), ch / (BENCH.h + 170));
   if (!camTouched) {
     state.camera.zoom = fitZoom;
     state.camera.x = BENCH.w / 2;
     state.camera.y = BENCH.h / 2;
   }
+  zoomVal.textContent = `${Math.round((state.camera.zoom / fitZoom) * 100)}%`;
 }
 window.addEventListener('resize', resize);
 if (window.visualViewport) {
@@ -609,12 +660,8 @@ let frameNo = 0;
 function frame(ms: number): void {
   const t = ms / 1000;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // room background
-  const bg = ctx.createRadialGradient(cw / 2, ch / 2, 0, cw / 2, ch / 2, Math.max(cw, ch) * 0.75);
-  bg.addColorStop(0, '#191c21');
-  bg.addColorStop(1, '#0b0d10');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, cw, ch);
+  // transparent: the wooden desk (body background) shows around the plate
+  ctx.clearRect(0, 0, cw, ch);
 
   const cam = state.camera;
   ctx.save();
@@ -622,16 +669,16 @@ function frame(ms: number): void {
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
 
-  drawTable(ctx);
+  drawTable(ctx, state.finish);
 
-  const res = trace(state);
+  const res = state.laserOn ? trace(state) : { rays: [], hits: [] };
   lastHits = res.hits;
-  if (state.showBeams) {
+  if (state.showBeams && state.laserOn) {
     drawRays(ctx, res.rays, state.laser.power);
     drawHitGlows(ctx, res.hits, state.laser.power);
   }
 
-  for (const p of state.parts) drawPart(ctx, p, t);
+  for (const p of state.parts) drawPart(ctx, p, t, state.laserOn);
   // live pattern strips on screens and plates (edge-on card view)
   for (const p of state.parts) {
     if (p.kind !== 'screen' && p.kind !== 'plate') continue;

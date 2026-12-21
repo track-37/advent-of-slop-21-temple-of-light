@@ -18,10 +18,10 @@ export function drawRays(ctx: CanvasRenderingContext2D, rays: Ray[], refPower: n
     const cr = Math.round(255 * Math.min(1, R));
     const cg = Math.round(255 * Math.min(1, G));
     const cb = Math.round(255 * Math.min(1, B));
-    // hot core mixes toward white
-    const wr = Math.round(255 * Math.min(1, R * 0.4 + 0.75));
-    const wg = Math.round(255 * Math.min(1, G * 0.4 + 0.75));
-    const wb = Math.round(255 * Math.min(1, B * 0.4 + 0.75));
+    // hot core mixes toward white, but keeps the wavelength hue
+    const wr = Math.round(255 * Math.min(1, R * 0.55 + 0.45));
+    const wg = Math.round(255 * Math.min(1, G * 0.55 + 0.45));
+    const wb = Math.round(255 * Math.min(1, B * 0.55 + 0.45));
     const w = Math.max(1.0, r.width);
     const passes: [number, string][] = [
       [w * 5, `rgba(${cr},${cg},${cb},${0.07 * inten})`],

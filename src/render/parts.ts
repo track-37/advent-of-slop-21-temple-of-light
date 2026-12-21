@@ -113,13 +113,13 @@ function glassEl(ctx: CanvasRenderingContext2D, thick: number, len: number, tint
   ctx.strokeRect(-thick / 2, -len / 2, thick, len);
 }
 
-export function drawPart(ctx: CanvasRenderingContext2D, part: Part, t: number): void {
+export function drawPart(ctx: CanvasRenderingContext2D, part: Part, t: number, lit = true): void {
   ctx.save();
   ctx.translate(part.x, part.y);
   ctx.rotate(part.angle);
   switch (part.kind) {
     case 'laser':
-      drawLaser(ctx, t);
+      drawLaser(ctx, t, lit);
       break;
     case 'mirror':
       drawMirror(ctx);
@@ -181,7 +181,7 @@ export function drawPart(ctx: CanvasRenderingContext2D, part: Part, t: number): 
 
 // ---------------------------------------------------------------- parts ----
 
-function drawLaser(ctx: CanvasRenderingContext2D, t: number): void {
+function drawLaser(ctx: CanvasRenderingContext2D, t: number, lit: boolean): void {
   // base plate
   shadowRR(ctx, -34, -16, 48, 32, 3);
   const bg = ctx.createLinearGradient(0, -16, 0, 16);
@@ -216,17 +216,17 @@ function drawLaser(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.fill();
   ctx.strokeStyle = ANODISED_EDGE;
   ctx.stroke();
-  const pulse = 0.75 + 0.25 * Math.sin(t * 2.2);
+  const pulse = lit ? 0.75 + 0.25 * Math.sin(t * 2.2) : 0.06;
   ctx.fillStyle = `rgba(255,60,40,${pulse})`;
   ctx.beginPath();
   ctx.arc(35, 0, 2.1, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,190,160,0.9)';
+  ctx.fillStyle = lit ? 'rgba(255,190,160,0.9)' : 'rgba(120,90,80,0.5)';
   ctx.beginPath();
   ctx.arc(35, 0, 0.9, 0, Math.PI * 2);
   ctx.fill();
   // power LED
-  ctx.fillStyle = 'rgba(120,255,140,0.8)';
+  ctx.fillStyle = lit ? 'rgba(120,255,140,0.8)' : 'rgba(60,80,60,0.5)';
   ctx.beginPath();
   ctx.arc(-24, -7, 1.1, 0, Math.PI * 2);
   ctx.fill();
