@@ -195,20 +195,11 @@ export function drawScreenPattern(
   const N = 160;
   let I: Float32Array;
   if (part.kind === 'plate') {
-    // recorded fringe pattern: |R + O|² cross term between the plane
-    // reference wave and the spherical object wave
+    // recorded fringes are micron-scale (300-3000 lines/mm): at bench scale
+    // they alias into a uniform sheen, so the card shows the sheen and the
+    // inspector view shows the fringes magnified
     I = new Float32Array(N);
-    const lamMm = lambdaNm * 1e-6;
-    const k = (2 * Math.PI) / lamMm;
-    const ox = part.params.ox ?? 0;
-    const oy = part.params.oy ?? 60;
-    const rx = part.params.rx ?? 0;
-    const contrast = (part.params.developed ?? 0) > 0 ? 0.85 : 0;
-    for (let s = 0; s < N; s++) {
-      const y = -h / 2 + (h * s) / (N - 1);
-      const r = Math.hypot(ox - y, oy);
-      I[s] = 1 + contrast * Math.cos(k * (y * rx - r));
-    }
+    for (let s = 0; s < N; s++) I[s] = 1;
   } else {
     I = screenProfile(hits, lambdaNm, coherenceM, N, h / 2);
   }
@@ -256,6 +247,40 @@ export function renderScreenView(
   const H = canvas.height;
   const img = ctx.createImageData(W, H);
   const data = img.data;
+  if (part.kind === 'plate') {
+    // micron-scale fringes, magnified: |R + O|² cross term between the plane
+    // reference wave and the spherical object wave. Near the plate axis the
+    // fringes are wide; they tighten toward the edges, so the window sits
+    // off-axis where the recording is dense.
+    const extent = 0.06; // mm half-width
+    const xc = 20; // mm off-axis, where fringes run a few µm
+    const lamMm = lambdaNm * 1e-6;
+    const k = (2 * Math.PI) / lamMm;
+    const ox = part.params.ox ?? 0;
+    const oy = part.params.oy ?? 60;
+    const rx = part.params.rx ?? 0;
+    const { r: cr, g: cg, b: cb } = wavelengthToRGB(lambdaNm);
+    for (let py = 0; py < H; py++) {
+      for (let px = 0; px < W; px++) {
+        const x = xc + ((px - W / 2) / W) * 2 * extent;
+        const r = Math.hypot(ox - x, oy);
+        const I = 1 + 0.85 * Math.cos(k * (x * rx - r));
+        const t = 1 - Math.exp(-I / 0.6);
+        const e = Math.pow(Math.min(1, t), 1 / 2.2);
+        const o = (py * W + px) * 4;
+        data[o] = Math.round(255 * e * cr);
+        data[o + 1] = Math.round(255 * e * cg);
+        data[o + 2] = Math.round(255 * e * cb);
+        data[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillRect(8, H - 12, 40, 3);
+    ctx.font = '10px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(`${(((80 * extent) / W) * 1000).toFixed(1)} µm`, 52, H - 8);
+    return;
+  }
   if (hits.length === 0) {
     ctx.putImageData(img, 0, 0);
     return;

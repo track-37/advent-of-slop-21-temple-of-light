@@ -630,7 +630,7 @@ body {
 
 #eyepiece {
   position: absolute;
-  right: 10px;
+  left: 10px;
   bottom: 160px;
   width: 268px;
   background: var(--tex-noise), var(--grad-steel);
@@ -876,7 +876,8 @@ body {
 
   #eyepiece {
     bottom: 160px;
-    right: 6px;
+    left: 6px;
+    right: auto;
     width: 232px;
   }
 

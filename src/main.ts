@@ -365,7 +365,7 @@ function updateInspector(): void {
     wrap.className = 'ins-view';
     const cap = document.createElement('div');
     cap.className = 'ins-cap';
-    cap.textContent = p.kind === 'plate' ? 'plate exposure (live)' : 'live screen view, magnified';
+    cap.textContent = p.kind === 'plate' ? 'recorded fringes, magnified' : 'live screen view, magnified';
     const cv = document.createElement('canvas');
     cv.width = 264;
     cv.height = 176;
@@ -532,16 +532,17 @@ canvas.addEventListener('pointerdown', (e) => {
   if (hit !== null) {
     state.selectedId = hit.id;
     updateInspector();
-    if (hit.kind === 'laser' || !hit.locked) {
-      if (hit.kind === 'laser') {
-        drag.mode = 'rotate';
-      } else {
-        drag.mode = 'drag';
-        drag.offX = hit.x - w.x;
-        drag.offY = hit.y - w.y;
-      }
+    if (hit.kind === 'laser') {
+      drag.mode = 'rotate';
+      drag.part = hit;
+    } else if (!hit.locked) {
+      drag.mode = 'drag';
+      drag.offX = hit.x - w.x;
+      drag.offY = hit.y - w.y;
       drag.part = hit;
     }
+    // locked parts (presets, fixed mounts): select only — the ring handle
+    // still rotates them, but a stray drag can never move the body
     return;
   }
   state.selectedId = null;
@@ -801,6 +802,51 @@ function frame(ms: number): void {
       state.laser.lambda,
       state.laser.coherenceM,
     );
+    ctx.restore();
+  }
+  // developed plate: show where the reconstructed images live
+  for (const p of state.parts) {
+    if (p.kind !== 'plate' || (p.params.developed ?? 0) === 0) continue;
+    const ax = Math.cos(p.angle);
+    const ay = Math.sin(p.angle);
+    const tx = -Math.sin(p.angle);
+    const ty = Math.cos(p.angle);
+    const ox = p.params.ox ?? 0;
+    const oy = p.params.oy ?? 60;
+    const front = p.params.front ?? 1;
+    const vx = p.x + tx * ox + ax * front * oy;
+    const vy = p.y + ty * ox + ay * front * oy;
+    const cx = p.x + tx * ox - ax * front * oy;
+    const cy = p.y + ty * ox - ay * front * oy;
+    ctx.save();
+    ctx.setLineDash([4 / cam.zoom, 3 / cam.zoom]);
+    ctx.lineWidth = 1.2 / cam.zoom;
+    ctx.strokeStyle = 'rgba(120,200,255,0.55)';
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(vx, vy);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,190,90,0.55)';
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(cx, cy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 1.4 / cam.zoom;
+    ctx.strokeStyle = 'rgba(120,200,255,0.95)';
+    ctx.beginPath();
+    ctx.arc(vx, vy, 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,190,90,0.95)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = `${11 / cam.zoom}px 'Helvetica Neue', Arial, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(120,200,255,0.95)';
+    ctx.fillText('virtual image', vx + 7 / cam.zoom, vy - 7 / cam.zoom);
+    ctx.fillStyle = 'rgba(255,190,90,0.95)';
+    ctx.fillText('conjugate (real)', cx + 7 / cam.zoom, cy - 7 / cam.zoom);
     ctx.restore();
   }
   const sel = partById(state, state.selectedId);

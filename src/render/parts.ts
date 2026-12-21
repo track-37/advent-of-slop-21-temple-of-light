@@ -142,7 +142,7 @@ export function drawPart(ctx: CanvasRenderingContext2D, part: Part, t: number, l
       drawLens(ctx, 'dbl', part.params.f ?? 75);
       break;
     case 'aperture':
-      drawAperture(ctx, part.params.diameter ?? 2);
+      drawAperture(ctx, part);
       break;
     case 'slit':
       drawSlit(ctx, part.params.width ?? 50);
@@ -346,7 +346,8 @@ function drawLens(ctx: CanvasRenderingContext2D, shape: 'pcx' | 'pcc' | 'dbl', f
   ctx.restore();
 }
 
-function drawAperture(ctx: CanvasRenderingContext2D, diameterMM: number): void {
+function drawAperture(ctx: CanvasRenderingContext2D, part: Part): void {
+  const diameterMM = part.params.diameter ?? 2;
   mountPlate(ctx, 16, 22);
   // iris body
   ctx.fillStyle = ANODISED;
@@ -364,6 +365,17 @@ function drawAperture(ctx: CanvasRenderingContext2D, diameterMM: number): void {
   ctx.strokeStyle = 'rgba(220,235,250,0.7)';
   ctx.lineWidth = 0.6;
   ctx.stroke();
+  if ((part.params.scatter ?? 0) > 0) {
+    // holography rig: this aperture is the object point
+    ctx.fillStyle = 'rgba(255,120,80,0.95)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.font = '3.2px "Helvetica Neue", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('object point', 0, 17.5);
+  }
   // iris blade hints
   ctx.strokeStyle = 'rgba(255,255,255,0.10)';
   for (let i = 0; i < 6; i++) {

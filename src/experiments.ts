@@ -18,6 +18,14 @@ function clear(st: AppState): void {
   st.selectedId = null;
 }
 
+/** Preset parts start locked: bodies cannot be dragged off the rig by a
+ * stray touch (rotation stays available on the ring handle). */
+function lockAll(st: AppState): void {
+  for (const p of st.parts) {
+    if (p.kind !== 'laser') p.locked = true;
+  }
+}
+
 export const EXPERIMENTS: Experiment[] = [
   {
     id: 'doubleslit',
@@ -35,6 +43,7 @@ export const EXPERIMENTS: Experiment[] = [
       s.params.separation = 250;
       const sc = addPart(st, 'screen', 500, 56, Math.PI);
       sc.params.size = 120;
+      lockAll(st);
       st.selectedId = sc.id;
     },
   },
@@ -53,6 +62,7 @@ export const EXPERIMENTS: Experiment[] = [
       addPart(st, 'mirror', 391, 391, Math.PI / 4 + 0.0004);
       addPart(st, 'mirror', 391, 109, -Math.PI / 4 - 0.0002);
       const sc = addPart(st, 'screen', 130, 370, -Math.PI / 4);
+      lockAll(st);
       st.selectedId = sc.id;
     },
   },
@@ -71,13 +81,14 @@ export const EXPERIMENTS: Experiment[] = [
       const ap = addPart(st, 'aperture', 250, 56, 0);
       ap.params.diameter = 1;
       ap.params.scatter = 1;
-      const pl = addPart(st, 'plate', 450, 56, Math.PI);
+      const pl = addPart(st, 'plate', 400, 56, Math.PI);
       pl.params.size = 100;
       pl.params.ox = 0;
       pl.params.oy = 200;
       pl.params.rx = 0;
       pl.params.developed = 0;
       addPart(st, 'screen', 600, 56, Math.PI).params.size = 60;
+      lockAll(st);
       st.selectedId = pl.id;
     },
   },
@@ -98,6 +109,7 @@ export const EXPERIMENTS: Experiment[] = [
       addPart(st, 'mirror', 350, 356, -Math.PI / 2);
       const sc = addPart(st, 'screen', 250, 76, Math.PI / 2);
       sc.params.size = 60;
+      lockAll(st);
       st.selectedId = rm.id;
     },
   },
@@ -119,6 +131,7 @@ export const EXPERIMENTS: Experiment[] = [
       const l2 = addPart(st, 'lensPCX', 256, 56, 0);
       l2.params.f = 50;
       addPart(st, 'screen', 356, 56, Math.PI).params.size = 80;
+      lockAll(st);
       st.selectedId = ap.id;
     },
   },

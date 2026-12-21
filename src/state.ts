@@ -91,7 +91,7 @@ export function defaultParams(kind: PartKind): Record<string, number> {
     case 'screen':
       return { size: 120 };
     case 'plate':
-      return { size: 100, ox: 0, oy: 60, rx: 0, developed: 0 };
+      return { size: 100, ox: 0, oy: 60, rx: 0, developed: 0, front: 1 };
     case 'rotmirror':
       return { omega: 1, spin: 1 };
     default:
