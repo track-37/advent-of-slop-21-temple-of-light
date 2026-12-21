@@ -124,6 +124,9 @@ export function drawPart(ctx: CanvasRenderingContext2D, part: Part, t: number): 
     case 'mirror':
       drawMirror(ctx);
       break;
+    case 'rotmirror':
+      drawRotMirror(ctx, t);
+      break;
     case 'beamsplitter':
       drawBSplit(ctx);
       break;
@@ -227,6 +230,37 @@ function drawLaser(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.beginPath();
   ctx.arc(-24, -7, 1.1, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawRotMirror(ctx: CanvasRenderingContext2D, t: number): void {
+  mountPlate(ctx, 14, 20);
+  post(ctx, 3.4);
+  // spin blur: ghost faces sweeping around the normal
+  const sweep = Math.sin(t * 6) * 0.22;
+  for (const g of [-1, 0, 1]) {
+    ctx.save();
+    ctx.rotate(sweep * g * 0.5);
+    ctx.strokeStyle = g === 0 ? 'rgba(232,242,250,0.95)' : 'rgba(160,180,200,0.25)';
+    ctx.lineWidth = g === 0 ? 2.4 : 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -12.7);
+    ctx.lineTo(0, 12.7);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // rotation arc + hub
+  ctx.strokeStyle = 'rgba(255,170,90,0.8)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.arc(0, 0, 6.5, t * 4, t * 4 + 1.6);
+  ctx.stroke();
+  ctx.fillStyle = '#2a2e34';
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
 }
 
 function drawMirror(ctx: CanvasRenderingContext2D): void {

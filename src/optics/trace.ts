@@ -27,6 +27,13 @@ const MAX_SEGMENTS = 96;
 const MAX_RAYS = 640;
 const MAX_GEN = 4;
 
+/**
+ * Board-to-reality scale for the speed-of-light rig: 1 board mm stands for
+ * 13.4 m of folded real path, so the 640 mm bench reproduces Fizeau's 8.6 km.
+ */
+export const BOARD_SCALE = 13.4;
+const C_MS = 299792458;
+
 export interface TraceHit {
   x: number;
   y: number;
@@ -52,6 +59,7 @@ export interface TraceResult {
 function elementHalfLen(part: Part): number {
   switch (part.kind) {
     case 'mirror':
+    case 'rotmirror':
       return 12.7;
     case 'beamsplitter':
       return 9;
@@ -232,9 +240,11 @@ export function trace(state: {
     amp: number; phase: number; power: number; width: number;
     polar: number; gen: number;
     events: FieldEvent[];
+    /** Foucault rig: rotating mirror this beam is parked on, + distance since */
+    rot: { id: number; dist: number } | null;
   }
   const queue: Pending[] = [
-    { x: ox, y: oy, dx, dy, amp: 1, phase: 0, power: state.laser.power, width: 2.2, polar: 0, gen: 0, events: [] },
+    { x: ox, y: oy, dx, dy, amp: 1, phase: 0, power: state.laser.power, width: 2.2, polar: 0, gen: 0, events: [], rot: null },
   ];
 
   let guard = 0;
@@ -251,6 +261,7 @@ export function trace(state: {
       const endT = hit !== null && hit.t <= clipT ? hit.t : clipT;
       // apertures on this path age as the ray travels
       for (const ev of p.events) ev.dist += endT;
+      if (p.rot !== null) p.rot.dist += endT;
 
       if (hit === null || hit.t > clipT) {
         // runs off the bench
@@ -291,6 +302,33 @@ export function trace(state: {
           power *= 0.98;
           break;
         }
+        case 'rotmirror': {
+          // Foucault: first hit parks the beam, the return hit deflects it by
+          // 2·ΔΘ = 4·D·ω/c while the mirror turned during the round trip
+          const dn = dx * ax + dy * ay;
+          dx = dx - 2 * dn * ax;
+          dy = dy - 2 * dn * ay;
+          if (p.rot === null) {
+            p.rot = { id: part.id, dist: 0 };
+          } else if (p.rot.id === part.id) {
+            // p.rot.dist is the round trip; the mirror turned for half of it
+            const D = (p.rot.dist / 2) * BOARD_SCALE; // real metres, one way
+            const omega = 2 * Math.PI * (part.params.omega ?? 1); // rad/s
+            const delta = (4 * D * omega * (part.params.spin ?? 1)) / C_MS;
+            const cs = Math.cos(delta);
+            const sn = Math.sin(delta);
+            const nx = dx * cs - dy * sn;
+            const ny = dx * sn + dy * cs;
+            dx = nx;
+            dy = ny;
+            p.rot = null;
+          } else {
+            p.rot = null;
+          }
+          amp *= 0.98;
+          power *= 0.98;
+          break;
+        }
         case 'beamsplitter': {
           if (gen >= MAX_GEN || power * 0.5 < 0.005) {
             absorbed = true;
@@ -304,6 +342,7 @@ export function trace(state: {
             amp: amp * Math.SQRT1_2, phase: childPhase,
             power: power * 0.5, width, polar, gen: gen + 1,
             events: childEvents,
+            rot: p.rot === null ? null : { ...p.rot },
           });
           // reflected port: mirror about the diagonal coating normal
           // (coating runs along the cube diagonal; approximate with the
@@ -318,6 +357,7 @@ export function trace(state: {
             amp: amp * Math.SQRT1_2, phase: childPhase,
             power: power * 0.5, width, polar, gen: gen + 1,
             events: p.events.map((e) => ({ ...e })),
+            rot: p.rot === null ? null : { ...p.rot },
           });
           absorbed = true;
           break;
@@ -342,7 +382,26 @@ export function trace(state: {
         case 'aperture': {
           const r = (part.params.diameter ?? 2) / 2;
           if (Math.abs(u) > r + width / 2) absorbed = true;
-          else if (p.events.length < 2) p.events.push({ kind: 'aperture', a: r * 2, sep: 0, dist: 0 });
+          else {
+            if (p.events.length < 2) p.events.push({ kind: 'aperture', a: r * 2, sep: 0, dist: 0 });
+            // scatter fan: the hologram rig's "object" point scatterer
+            const sc = part.params.scatter ?? 0;
+            if (sc > 0 && gen < MAX_GEN) {
+              for (let k = -3; k <= 3; k++) {
+                const a = k * 0.14;
+                const cs = Math.cos(a);
+                const sn = Math.sin(a);
+                queue.push({
+                  x: hx + dx * EPS, y: hy + dy * EPS,
+                  dx: dx * cs - dy * sn, dy: dx * sn + dy * cs,
+                  amp: amp * 0.3 * sc, phase, power: power * 0.09 * sc,
+                  width: width * 1.4, polar, gen: gen + 1,
+                  events: p.events.map((e) => ({ ...e })),
+                  rot: p.rot === null ? null : { ...p.rot },
+                });
+              }
+            }
+          }
           break;
         }
         case 'slit': {
@@ -391,6 +450,7 @@ export function trace(state: {
               amp: amp * Math.sqrt(o.eta), phase, power: power * o.eta,
               width: width * 1.15, polar, gen: gen + 1,
               events: p.events.map((e) => ({ ...e })),
+              rot: p.rot === null ? null : { ...p.rot },
             });
           }
           const nd = norm(ax * Math.sqrt(1 - top.dtm * top.dtm) + tx * top.dtm, ay * Math.sqrt(1 - top.dtm * top.dtm) + ty * top.dtm);
@@ -449,8 +509,63 @@ export function trace(state: {
           power *= 0.98;
           break;
         }
+        case 'plate': {
+          absorbed = true;
+          // developed plate: reconstruct with the incoming reference beam.
+          // Local grating vector from the recorded fringes, f = (sinθR − sinθO)/λ;
+          // order +λf rebuilds the object wavefront (virtual image at the
+          // object point), order −λf the conjugate real image. Gabor 1948,
+          // Leith–Upatnieks 1962.
+          const dev = part.params.developed ?? 0;
+          if (dev > 0 && gen < MAX_GEN) {
+            const tX = -Math.sin(part.angle);
+            const tY = Math.cos(part.angle);
+            let nX = -tY;
+            let nY = tX;
+            if (nX * dx + nY * dy > 0) {
+              nX = -nX;
+              nY = -nY;
+            }
+            const y = u;
+            const ox = part.params.ox ?? 0;
+            const oy = part.params.oy ?? 60;
+            const dxv = ox - y;
+            const rl = Math.hypot(dxv, oy) || 1;
+            const sinO = dxv / rl;
+            const sinR = dx * tX + dy * tY;
+            const lamMm = state.laser.lambda * 1e-6;
+            const f = (sinR - sinO) / lamMm;
+            const sinV = sinR + lamMm * f;
+            const sinC = sinR - lamMm * f;
+            const oX = -nX;
+            const oY = -nY;
+            const kids: [number, number][] = [
+              [0.55, sinR],
+              [0.25, sinV],
+              [0.2, sinC],
+            ];
+            for (const [aa, ss] of kids) {
+              if (Math.abs(ss) > 0.999) continue;
+              const cc = Math.sqrt(1 - ss * ss);
+              queue.push({
+                x: hx + oX * EPS,
+                y: hy + oY * EPS,
+                dx: oX * cc + tX * ss,
+                dy: oY * cc + tY * ss,
+                amp: amp * aa,
+                phase,
+                power: power * aa * aa,
+                width,
+                polar,
+                gen: gen + 1,
+                events: p.events.map((e) => ({ ...e })),
+                rot: null,
+              });
+            }
+          }
+          break;
+        }
         case 'screen':
-        case 'plate':
         case 'beamDump':
         case 'laser': {
           absorbed = true;

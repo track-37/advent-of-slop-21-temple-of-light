@@ -11,6 +11,7 @@ export interface Vec {
 export type PartKind =
   | 'laser' // fixed source at the top-left corner (rotatable only)
   | 'mirror' // flat mirror on a post
+  | 'rotmirror' // Foucault rotating mirror
   | 'beamsplitter' // 50/50 cube beamsplitter
   | 'lensPCX' // plano-convex lens
   | 'lensPCC' // plano-concave lens

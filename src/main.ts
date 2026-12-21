@@ -17,7 +17,8 @@ import { drawTable } from './render/table';
 import { drawPart, drawSelection, partRadius } from './render/parts';
 import { drawHitGlows, drawRays } from './render/beams';
 import { drawScreenPattern, renderScreenView, screenProfile } from './optics/fields';
-import { trace, type TraceHit } from './optics/trace';
+import { trace, BOARD_SCALE, type TraceHit } from './optics/trace';
+import { EXPERIMENTS } from './experiments';
 
 // ---------------------------------------------------------------- state ----
 
@@ -25,6 +26,7 @@ const state: AppState = makeState();
 
 const BIN: { kind: PartKind; label: string }[] = [
   { kind: 'mirror', label: 'Mirror' },
+  { kind: 'rotmirror', label: 'Rot. mirror' },
   { kind: 'beamsplitter', label: '50/50 BS' },
   { kind: 'lensPCX', label: 'Lens +f' },
   { kind: 'lensPCC', label: 'Lens −f' },
@@ -46,6 +48,7 @@ const BIN: { kind: PartKind; label: string }[] = [
 const KIND_NAMES: Record<PartKind, string> = {
   laser: 'Laser (fixed)',
   mirror: 'Flat mirror',
+  rotmirror: 'Rotating mirror',
   beamsplitter: '50/50 cube',
   lensPCX: 'Plano-convex lens',
   lensPCC: 'Plano-concave lens',
@@ -83,6 +86,12 @@ function seed(): void {
 const app = document.querySelector<HTMLElement>('#app');
 if (app === null) throw new Error('Missing #app');
 
+const $ = <T extends HTMLElement>(id: string): T => {
+  const el = document.getElementById(id);
+  if (el === null) throw new Error(`missing #${id}`);
+  return el as T;
+};
+
 const canvas = document.createElement('canvas');
 canvas.id = 'bench';
 app.appendChild(canvas);
@@ -99,6 +108,7 @@ topbar.innerHTML = `
   <label class="ctl">Coh <input id="coh" type="range" min="0.02" max="2" step="0.02" value="0.25"><b id="cohVal">0.25 m</b></label>
   <button id="snapBtn" class="toggle on" title="Snap parts to the 1/4-20 hole grid">Snap</button>
   <button id="beamBtn" class="toggle on" title="Show beams">Beams</button>
+  <button id="expBtn" class="toggle" title="Load a classic experiment">Experiments</button>
   <button id="helpBtn" class="toggle" title="How to use">?</button>
 `;
 app.appendChild(topbar);
@@ -145,12 +155,67 @@ help.innerHTML = `
 `;
 app.appendChild(help);
 
+// experiment folio
+const folio = document.createElement('div');
+folio.id = 'folio';
+folio.hidden = true;
+folio.innerHTML = `<div class="folio-head">Classic experiments</div>`;
+for (const exp of EXPERIMENTS) {
+  const b = document.createElement('button');
+  b.className = 'folio-item';
+  b.innerHTML = `<span class="folio-title">${exp.title}</span><span class="folio-sub">${exp.see.slice(0, 74)}…</span>`;
+  b.addEventListener('click', () => {
+    exp.setup(state);
+    folio.hidden = true;
+    updateInspector();
+    showInfoCard(exp);
+  });
+  folio.appendChild(b);
+}
+app.appendChild(folio);
+
+// info card
+const infoCard = document.createElement('div');
+infoCard.id = 'infocard';
+infoCard.hidden = true;
+app.appendChild(infoCard);
+
+function showInfoCard(exp: { title: string; see: string; physics: string }): void {
+  infoCard.innerHTML = `
+    <div class="ic-head">${exp.title}<button id="icClose" title="close">×</button></div>
+    <p class="ic-see">${exp.see}</p>
+    <p class="ic-phys">${exp.physics}</p>
+  `;
+  infoCard.hidden = false;
+  const close = infoCard.querySelector('#icClose');
+  if (close !== null) close.addEventListener('click', () => { infoCard.hidden = true; });
+}
+
+// Foucault eyepiece panel
+const eyepiece = document.createElement('div');
+eyepiece.id = 'eyepiece';
+eyepiece.hidden = true;
+eyepiece.innerHTML = `
+  <div class="ep-head">Foucault eyepiece</div>
+  <canvas id="reticle" width="252" height="96"></canvas>
+  <label class="ctl">Spin <input id="omega" type="range" min="300" max="900" step="1" value="594"><b id="omegaVal">594 r/s</b></label>
+  <div class="ep-lcds"><span class="lcd" id="lcdY">y = --.- mm</span><span class="lcd" id="lcdC">c = ---,--- km/s</span></div>
+`;
+app.appendChild(eyepiece);
+const reticleCanvas = $<HTMLCanvasElement>('reticle');
+const omegaInput = $<HTMLInputElement>('omega');
+const omegaVal = $<HTMLElement>('omegaVal');
+const lcdY = $<HTMLElement>('lcdY');
+const lcdC = $<HTMLElement>('lcdC');
+omegaInput.addEventListener('input', () => {
+  const p = partById(state, state.selectedId);
+  if (p !== null && p.kind === 'rotmirror') {
+    p.params.omega = Number(omegaInput.value);
+  }
+  omegaVal.textContent = `${omegaInput.value} r/s`;
+});
+
 // wire controls
-const $ = <T extends HTMLElement>(id: string): T => {
-  const el = document.getElementById(id);
-  if (el === null) throw new Error(`missing #${id}`);
-  return el as T;
-};
 const lambdaInput = $<HTMLInputElement>('lambda');
 const powerInput = $<HTMLInputElement>('power');
 const lambdaVal = $<HTMLElement>('lambdaVal');
@@ -183,6 +248,10 @@ beamBtn.addEventListener('click', () => {
 });
 helpBtn.addEventListener('click', () => {
   help.hidden = false;
+});
+const expBtn = $<HTMLButtonElement>('expBtn');
+expBtn.addEventListener('click', () => {
+  folio.hidden = !folio.hidden;
 });
 help.addEventListener('click', (e) => {
   if (e.target === help || (e.target as HTMLElement).id === 'helpClose') help.hidden = true;
@@ -220,6 +289,24 @@ function updateInspector(): void {
     wrap.append(cap, cv);
     inspector.appendChild(wrap);
     screenViewCanvas = cv;
+  }
+  if (p.kind === 'plate') {
+    const dev = document.createElement('button');
+    dev.id = 'devBtn';
+    dev.textContent = (p.params.developed ?? 0) > 0 ? 'Clear plate' : 'Develop plate';
+    dev.addEventListener('click', () => {
+      p.params.developed = (p.params.developed ?? 0) > 0 ? 0 : 1;
+      updateInspector();
+    });
+    inspector.appendChild(dev);
+  }
+  // Foucault eyepiece follows the selection
+  if (p.kind === 'rotmirror') {
+    eyepiece.hidden = false;
+    omegaInput.value = String(p.params.omega ?? 594);
+    omegaVal.textContent = `${omegaInput.value} r/s`;
+  } else {
+    eyepiece.hidden = true;
   }
   const lockBtn = inspector.querySelector('#lockBtn');
   const delBtn = inspector.querySelector('#delBtn');
@@ -460,6 +547,61 @@ window.addEventListener('keydown', (e) => {
 
 // ---------------------------------------------------------------- frame ----
 
+/** Reticle readout for the Foucault rig: spot displacement → c. */
+function updateEyepiece(): void {
+  if (eyepiece.hidden) return;
+  const rm = state.parts.find((p) => p.kind === 'rotmirror');
+  const fm = state.parts.find((p) => p.kind === 'mirror');
+  const sc = state.parts.find((p) => p.kind === 'screen');
+  if (rm === undefined || fm === undefined || sc === undefined) return;
+  const D = Math.hypot(fm.x - rm.x, fm.y - rm.y) * BOARD_SCALE; // real m
+  const Lb = Math.hypot(sc.x - rm.x, sc.y - rm.y); // board mm
+  const omega = 2 * Math.PI * (rm.params.omega ?? 594);
+  const spin = rm.params.spin ?? 1;
+  const delta = (4 * D * omega * spin) / 299792458;
+  const yRaw = Lb * Math.tan(delta);
+  const yQ = Math.round(yRaw / 0.05) * 0.05; // reticle resolution 50 µm
+  const c = yQ === 0 ? 0 : (4 * BOARD_SCALE * D * omega * Lb) / yQ;
+  lcdY.textContent = `y = ${yQ.toFixed(2)} mm`;
+  lcdC.textContent = c === 0 ? 'c = ---' : `c = ${Math.round(c / 1000).toLocaleString('en-US')} km/s`;
+  const ctxR = reticleCanvas.getContext('2d');
+  if (ctxR === null) return;
+  const W = reticleCanvas.width;
+  const H = reticleCanvas.height;
+  ctxR.fillStyle = '#101408';
+  ctxR.fillRect(0, 0, W, H);
+  // scale: 0..40 mm across
+  const xOf = (mm: number) => 10 + (mm / 40) * (W - 20);
+  ctxR.strokeStyle = 'rgba(159,232,112,0.35)';
+  ctxR.lineWidth = 1;
+  ctxR.font = '9px Menlo, monospace';
+  ctxR.fillStyle = 'rgba(159,232,112,0.6)';
+  for (let mm = 0; mm <= 40; mm += 5) {
+    const x = xOf(mm);
+    ctxR.beginPath();
+    ctxR.moveTo(x, H - 18);
+    ctxR.lineTo(x, H - 10);
+    ctxR.stroke();
+    ctxR.fillText(String(mm), x - 3, H - 2);
+  }
+  // undeflected reference needle
+  ctxR.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctxR.beginPath();
+  ctxR.moveTo(xOf(0), 6);
+  ctxR.lineTo(xOf(0), H - 18);
+  ctxR.stroke();
+  // spot
+  const xs = xOf(Math.max(0, Math.min(40, yQ)));
+  ctxR.strokeStyle = '#ff4a2a';
+  ctxR.lineWidth = 2;
+  ctxR.beginPath();
+  ctxR.moveTo(xs, 6);
+  ctxR.lineTo(xs, H - 18);
+  ctxR.stroke();
+  ctxR.fillStyle = 'rgba(255,74,42,0.25)';
+  ctxR.fillRect(xs - 3, 6, 6, H - 24);
+}
+
 let lastHits: TraceHit[] = [];
 let screenViewCanvas: HTMLCanvasElement | null = null;
 let frameNo = 0;
@@ -509,6 +651,7 @@ function frame(ms: number): void {
 
   // magnified inspector view, a few times per second
   frameNo++;
+  if (frameNo % 4 === 0) updateEyepiece();
   if (screenViewCanvas !== null && sel !== null && frameNo % 4 === 0 &&
       (sel.kind === 'screen' || sel.kind === 'plate')) {
     renderScreenView(
@@ -529,4 +672,4 @@ updateInspector();
 requestAnimationFrame(frame);
 
 // debug handle for headless probes
-(globalThis as Record<string, unknown>).day21 = { state, trace, addPart, toWorld, screenProfile, updateInspector };
+(globalThis as Record<string, unknown>).day21 = { state, trace, addPart, toWorld, screenProfile, updateInspector, EXPERIMENTS };

@@ -292,6 +292,191 @@ body {
   cursor: pointer;
 }
 
+/* ---- experiment folio ---- */
+
+#folio {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(430px, calc(100vw - 24px));
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  background: rgba(18, 21, 26, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+  padding: 10px;
+  z-index: 20;
+}
+
+#folio[hidden] {
+  display: none;
+}
+
+.folio-head {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9aa3ad;
+  padding: 2px 6px 8px;
+}
+
+.folio-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  padding: 9px 12px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(#2b3038, #1c2026);
+  color: #e8eaee;
+  cursor: pointer;
+}
+
+.folio-item:hover {
+  border-color: rgba(255, 190, 120, 0.5);
+}
+
+.folio-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.folio-sub {
+  font-size: 11px;
+  color: #98a1ab;
+  line-height: 1.35;
+}
+
+/* ---- info card ---- */
+
+#infocard {
+  position: absolute;
+  left: 12px;
+  top: 70px;
+  width: 250px;
+  padding: 12px 14px;
+  background: rgba(18, 21, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  z-index: 10;
+}
+
+#infocard[hidden] {
+  display: none;
+}
+
+.ic-head {
+  font-weight: 700;
+  font-size: 13.5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.ic-head button {
+  font: inherit;
+  border: none;
+  background: none;
+  color: #8f98a3;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.ic-see,
+.ic-phys {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #c3c9d1;
+  margin: 0 0 8px;
+}
+
+.ic-phys {
+  color: #9fb6c9;
+}
+
+/* ---- Foucault eyepiece ---- */
+
+#eyepiece {
+  position: absolute;
+  right: 12px;
+  bottom: 74px;
+  width: 276px;
+  padding: 10px 12px;
+  background: rgba(18, 21, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  z-index: 10;
+}
+
+#eyepiece[hidden] {
+  display: none;
+}
+
+.ep-head {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9aa3ad;
+  margin-bottom: 6px;
+}
+
+#reticle {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: block;
+  margin-bottom: 8px;
+}
+
+.ep-lcds {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.lcd {
+  flex: 1;
+  background: linear-gradient(180deg, #1a1e18, #242a20);
+  border: 1px solid #0c0e0a;
+  border-radius: 4px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  color: #9fe870;
+  text-shadow: 0 0 6px rgba(120, 255, 120, 0.5);
+  font: 700 11px/1 Menlo, Monaco, 'Courier New', monospace;
+  padding: 5px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#devBtn {
+  width: 100%;
+  margin-top: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 0;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 190, 120, 0.45);
+  background: linear-gradient(#3a3226, #241f18);
+  color: #ffd9a0;
+  cursor: pointer;
+}
+
 /* ---- small screens ---- */
 
 @media (max-width: 720px) {

@@ -62,7 +62,7 @@ export function defaultParams(kind: PartKind): Record<string, number> {
     case 'doublet':
       return { f: 75 };
     case 'aperture':
-      return { diameter: 2 };
+      return { diameter: 2, scatter: 0 };
     case 'slit':
       return { width: 50 };
     case 'doubleSlit':
@@ -80,7 +80,9 @@ export function defaultParams(kind: PartKind): Record<string, number> {
     case 'screen':
       return { size: 120 };
     case 'plate':
-      return { size: 100 };
+      return { size: 100, ox: 0, oy: 60, rx: 0, developed: 0 };
+    case 'rotmirror':
+      return { omega: 1, spin: 1 };
     default:
       return {};
   }

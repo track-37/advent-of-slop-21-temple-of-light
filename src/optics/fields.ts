@@ -191,7 +191,25 @@ export function drawScreenPattern(
   const sizeMM = part.params.size ?? 120;
   const h = sizeMM * 0.72;
   const N = 160;
-  const I = screenProfile(hits, lambdaNm, coherenceM, N, h / 2);
+  let I: Float32Array;
+  if (part.kind === 'plate') {
+    // recorded fringe pattern: |R + O|² cross term between the plane
+    // reference wave and the spherical object wave
+    I = new Float32Array(N);
+    const lamMm = lambdaNm * 1e-6;
+    const k = (2 * Math.PI) / lamMm;
+    const ox = part.params.ox ?? 0;
+    const oy = part.params.oy ?? 60;
+    const rx = part.params.rx ?? 0;
+    const contrast = (part.params.developed ?? 0) > 0 ? 0.85 : 0;
+    for (let s = 0; s < N; s++) {
+      const y = -h / 2 + (h * s) / (N - 1);
+      const r = Math.hypot(ox - y, oy);
+      I[s] = 1 + contrast * Math.cos(k * (y * rx - r));
+    }
+  } else {
+    I = screenProfile(hits, lambdaNm, coherenceM, N, h / 2);
+  }
   // average over fine structure so the edge-on card shows the envelope
   const smooth = new Float32Array(N);
   const win = 5;
