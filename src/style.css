@@ -1,0 +1,305 @@
+/* Temple of light — round 1 functional chrome; skeuomorphic restyle follows. */
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0d10;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  color: #e8eaee;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#bench {
+  position: absolute;
+  inset: 0;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+#bench:active {
+  cursor: grabbing;
+}
+
+/* ---- top bar ---- */
+
+#topbar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 16px;
+  background: rgba(18, 21, 26, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  max-width: calc(100vw - 24px);
+  flex-wrap: wrap;
+  z-index: 10;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.4px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  margin-right: 6px;
+}
+
+.brand span {
+  font-weight: 400;
+  font-size: 10.5px;
+  color: #9aa3ad;
+  letter-spacing: 0.2px;
+}
+
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #aab2bb;
+  white-space: nowrap;
+}
+
+.ctl input[type='range'] {
+  width: 110px;
+  accent-color: #ff5a3c;
+}
+
+.ctl b {
+  font-weight: 600;
+  color: #e8eaee;
+  font-variant-numeric: tabular-nums;
+  min-width: 62px;
+}
+
+.toggle {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #c6ccd4;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.toggle.on {
+  background: rgba(255, 90, 60, 0.18);
+  border-color: rgba(255, 120, 90, 0.55);
+  color: #ffb4a0;
+}
+
+/* ---- parts bin ---- */
+
+#bin {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  padding: 9px 12px;
+  background: rgba(18, 21, 26, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  overflow-x: auto;
+  max-width: calc(100vw - 24px);
+  scrollbar-width: thin;
+  z-index: 10;
+}
+
+#bin button {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #dfe3e8;
+  background: linear-gradient(#2b3038, #1c2026);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  padding: 8px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+#bin button:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+
+/* ---- inspector ---- */
+
+#inspector {
+  position: absolute;
+  right: 12px;
+  top: 70px;
+  width: 210px;
+  padding: 12px 14px;
+  background: rgba(18, 21, 26, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  display: none;
+  z-index: 10;
+}
+
+#inspector.show {
+  display: block;
+}
+
+.ins-name {
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+.ins-name em {
+  font-style: normal;
+  color: #8f98a3;
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.ins-params {
+  margin: 6px 0 10px;
+  font-size: 11.5px;
+  color: #9aa3ad;
+}
+
+.ins-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.ins-btns button {
+  flex: 1;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 0;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(#2b3038, #1c2026);
+  color: #dfe3e8;
+  cursor: pointer;
+}
+
+#delBtn {
+  color: #ff9d8a;
+  border-color: rgba(255, 110, 80, 0.4) !important;
+}
+
+/* ---- help sheet ---- */
+
+#help {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 7, 10, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+}
+
+#help[hidden] {
+  display: none;
+}
+
+.sheet {
+  width: min(480px, calc(100vw - 40px));
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  background: #171a20;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  padding: 22px 26px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
+}
+
+.sheet h2 {
+  margin: 0 0 10px;
+  font-size: 19px;
+}
+
+.sheet p,
+.sheet li {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #c3c9d1;
+}
+
+.sheet ul {
+  padding-left: 18px;
+}
+
+.sheet .fine {
+  color: #7d8590;
+  font-size: 12px;
+}
+
+.sheet button {
+  font: inherit;
+  font-weight: 700;
+  margin-top: 8px;
+  padding: 9px 22px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(#3a4049, #23272d);
+  color: #fff;
+  cursor: pointer;
+}
+
+/* ---- small screens ---- */
+
+@media (max-width: 720px) {
+  #topbar {
+    top: 8px;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 12px;
+  }
+
+  .brand span {
+    display: none;
+  }
+
+  .ctl input[type='range'] {
+    width: 74px;
+  }
+
+  .ctl b {
+    min-width: 52px;
+    font-size: 11px;
+  }
+
+  #inspector {
+    top: auto;
+    bottom: 74px;
+    right: 8px;
+    width: 190px;
+  }
+}
