@@ -136,6 +136,13 @@ export function partById(state: AppState, id: number | null): Part | null {
   return state.parts.find((p) => p.id === id) ?? null;
 }
 
+/** Aim the laser: beam direction AND the drawn body move together. */
+export function aimLaser(state: AppState, angle: number): void {
+  state.laser.angle = angle;
+  const lp = state.parts.find((p) => p.kind === 'laser');
+  if (lp !== undefined) lp.angle = angle;
+}
+
 /** World → screen pixels. */
 export function toScreen(cam: Camera, cw: number, ch: number, x: number, y: number): { x: number; y: number } {
   return {

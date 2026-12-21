@@ -816,6 +816,7 @@ function frame(ms: number): void {
       lastHits.filter((h) => h.partId === sel.id),
       state.laser.lambda,
       state.laser.coherenceM,
+      sel,
     );
   }
 

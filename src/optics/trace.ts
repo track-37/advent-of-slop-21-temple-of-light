@@ -46,6 +46,8 @@ export interface TraceHit {
   width: number;
   /** sine of the incidence angle against the screen's length axis */
   sinInc: number;
+  /** where along the screen's length the ray landed, mm from centre */
+  u: number;
   /** apertures passed along the way, nearest first */
   events: FieldEvent[];
 }
@@ -616,6 +618,7 @@ export function trace(state: {
             partId: part.id,
             width,
             sinInc: dx * tx + dy * ty,
+            u,
             events: p.events.map((e) => ({ ...e })),
           });
         }

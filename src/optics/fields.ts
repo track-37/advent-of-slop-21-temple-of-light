@@ -86,29 +86,31 @@ interface Contribution {
 function contribution(hit: TraceHit, x: number, lambdaNm: number): Contribution {
   const lamMm = lambdaNm * 1e-6;
   const k = K_MM / lamMm;
+  // positions on the screen are relative to WHERE THE RAY LANDED
+  const xr = x - hit.u;
   // plane-wave phase across the screen from the incidence angle
-  let phase = hit.phase + k * x * hit.sinInc;
+  let phase = hit.phase + k * xr * hit.sinInc;
   let amp = hit.amplitude;
   // beam footprint along the screen length (only when no aperture reshapes it)
   if (hit.events.length === 0) {
     const w = Math.max(0.4, hit.width);
-    amp *= Math.exp(-(x * x) / (2 * (w / 2) * (w / 2)));
+    amp *= Math.exp(-(xr * xr) / (2 * (w / 2) * (w / 2)));
   }
 
   for (const ev of hit.events) {
     const d = Math.max(1, ev.dist);
     if (ev.kind === 'slit' || ev.kind === 'doubleSlit') {
       const a = Math.max(0.004, ev.a); // mm
-      const r = Math.sqrt(d * d + x * x);
-      const sinT = x / r;
+      const r = Math.sqrt(d * d + xr * xr);
+      const sinT = xr / r;
       const env = sinc((Math.PI * a * sinT) / lamMm);
       if (ev.kind === 'slit') {
         amp *= Math.abs(env);
         phase += k * r - k * d;
       } else {
         const sep = Math.max(0.02, ev.sep);
-        const r1 = Math.sqrt(d * d + (x - sep / 2) * (x - sep / 2));
-        const r2 = Math.sqrt(d * d + (x + sep / 2) * (x + sep / 2));
+        const r1 = Math.sqrt(d * d + (xr - sep / 2) * (xr - sep / 2));
+        const r2 = Math.sqrt(d * d + (xr + sep / 2) * (xr + sep / 2));
         // two coherent slit waves under the shared single-slit envelope
         const re = env * (Math.cos(k * (r1 - d)) + Math.cos(k * (r2 - d)));
         const im = env * (Math.sin(k * (r1 - d)) + Math.sin(k * (r2 - d)));
@@ -117,8 +119,8 @@ function contribution(hit: TraceHit, x: number, lambdaNm: number): Contribution 
       }
     } else if (ev.kind === 'aperture') {
       const D = Math.max(0.004, ev.a);
-      const r = Math.sqrt(d * d + x * x);
-      const u = ((Math.PI * D) / lamMm) * (x / r);
+      const r = Math.sqrt(d * d + xr * xr);
+      const u = ((Math.PI * D) / lamMm) * (xr / r);
       const airy = Math.abs(u) < 1e-6 ? 1 : (2 * j1(u)) / u;
       amp *= Math.abs(airy);
     }
@@ -246,6 +248,7 @@ export function renderScreenView(
   hits: TraceHit[],
   lambdaNm: number,
   coherenceM: number,
+  part: Part,
 ): void {
   const ctx = canvas.getContext('2d');
   if (ctx === null) return;
@@ -257,24 +260,36 @@ export function renderScreenView(
     ctx.putImageData(img, 0, 0);
     return;
   }
-  // auto extent: fit the pattern's characteristic scale
-  let extent = 20; // mm half-width
+  // The window must cover what actually lands on the pane: the footprint of
+  // every hit along the screen's length (bench view is edge-on, so this is
+  // where the beam lines visibly touch), capped by the pane's physical half
+  // length. Aperture patterns can widen it again.
+  const hMM = (part.params.size ?? 120) * 0.36;
+  const tX = -Math.sin(part.angle);
+  const tY = Math.cos(part.angle);
+  let hitExt = 0;
+  for (const h of hits) {
+    const u = (h.x - part.x) * tX + (h.y - part.y) * tY;
+    hitExt = Math.max(hitExt, Math.abs(u));
+  }
+  let patExt = 0;
   const hit = hits[0];
   if (hit !== undefined) {
     for (const ev of hit.events) {
       const d = Math.max(1, ev.dist);
       if (ev.kind === 'doubleSlit') {
         const fringe = (lambdaNm * 1e-6 * d) / Math.max(0.02, ev.sep);
-        extent = Math.max(extent * 0.4, Math.min(60, fringe * 14));
+        patExt = Math.max(patExt, Math.min(60, fringe * 14));
       } else if (ev.kind === 'slit') {
         const env = (lambdaNm * 1e-6 * d) / Math.max(0.004, ev.a);
-        extent = Math.max(extent * 0.4, Math.min(80, env * 3));
+        patExt = Math.max(patExt, Math.min(80, env * 3));
       } else if (ev.kind === 'aperture') {
         const airy = (1.22 * lambdaNm * 1e-6 * d) / Math.max(0.004, ev.a);
-        extent = Math.max(extent * 0.4, Math.min(80, airy * 6));
+        patExt = Math.max(patExt, Math.min(80, airy * 6));
       }
     }
   }
+  const extent = Math.min(hMM + 1, Math.max(10, hitExt * 1.15 + 3, patExt));
   const lamMm = lambdaNm * 1e-6;
   const k = K_MM / lamMm;
   for (let py = 0; py < H; py++) {
@@ -283,38 +298,40 @@ export function renderScreenView(
       const x = ((px - W / 2) / W) * 2 * extent;
       let sum = 0;
       const contribs: Contribution[] = hits.map((h) => {
-        // 2D variant: radial distance for apertures, x-only for slits
+        // 2D variant: radial distance for apertures, x-only for slits;
+        // everything is relative to where this ray landed (h.u)
+        const xr = x - h.u;
         const lamMmL = lambdaNm * 1e-6;
         const kL = K_MM / lamMmL;
-        let phase = h.phase + kL * x * h.sinInc;
+        let phase = h.phase + kL * xr * h.sinInc;
         let amp = h.amplitude;
         if (h.events.length === 0) {
           const w = Math.max(0.4, h.width);
           // a point-like beam spot is round on the screen surface: the
           // footprint Gaussian applies across BOTH visible axes
-          amp *= Math.exp(-(x * x) / (2 * (w / 2) * (w / 2)));
+          amp *= Math.exp(-(xr * xr) / (2 * (w / 2) * (w / 2)));
           amp *= Math.exp(-(z * z) / (2 * (w / 2) * (w / 2)));
         }
         for (const ev of h.events) {
           const d = Math.max(1, ev.dist);
           if (ev.kind === 'slit') {
             const a = Math.max(0.004, ev.a);
-            const r = Math.sqrt(d * d + x * x);
-            amp *= Math.abs(sinc((Math.PI * a * (x / r)) / lamMmL));
+            const r = Math.sqrt(d * d + xr * xr);
+            amp *= Math.abs(sinc((Math.PI * a * (xr / r)) / lamMmL));
             phase += kL * r - kL * d;
           } else if (ev.kind === 'doubleSlit') {
             const a = Math.max(0.004, ev.a);
             const sep = Math.max(0.02, ev.sep);
-            const r1 = Math.sqrt(d * d + (x - sep / 2) * (x - sep / 2));
-            const r2 = Math.sqrt(d * d + (x + sep / 2) * (x + sep / 2));
-            const env = sinc((Math.PI * a * (x / Math.sqrt(d * d + x * x))) / lamMmL);
+            const r1 = Math.sqrt(d * d + (xr - sep / 2) * (xr - sep / 2));
+            const r2 = Math.sqrt(d * d + (xr + sep / 2) * (xr + sep / 2));
+            const env = sinc((Math.PI * a * (xr / Math.sqrt(d * d + xr * xr))) / lamMmL);
             const re = env * (Math.cos(kL * (r1 - d)) + Math.cos(kL * (r2 - d)));
             const im = env * (Math.sin(kL * (r1 - d)) + Math.sin(kL * (r2 - d)));
             amp *= Math.hypot(re, im);
             phase += Math.atan2(im, re);
           } else if (ev.kind === 'aperture') {
             const D = Math.max(0.004, ev.a);
-            const rho = Math.sqrt(x * x + z * z);
+            const rho = Math.sqrt(xr * xr + z * z);
             const r = Math.sqrt(d * d + rho * rho);
             const u = ((Math.PI * D) / lamMmL) * (rho / r);
             amp *= Math.abs(u < 1e-6 ? 1 : (2 * j1(u)) / u);

@@ -1,4 +1,4 @@
-import { addPart, type AppState } from './state';
+import { addPart, aimLaser, type AppState } from './state';
 
 /**
  * Loadable preset rigs. Each setup() clears the bench (keeping the fixed
@@ -28,7 +28,7 @@ export const EXPERIMENTS: Experiment[] = [
       'Fringe maxima at d·sinθ = mλ, modulated by the single-slit envelope I ∝ sinc²(πa·sinθ/λ): at 632.8 nm, 250 µm separation and a 200 mm throw the fringes sit 0.51 mm apart. Young 1804; Hecht, Optics ch. 10.',
     setup: (st) => {
       clear(st);
-      st.laser.angle = 0;
+      aimLaser(st, 0);
       st.laser.lambda = 632.8;
       const s = addPart(st, 'doubleSlit', 300, 56, 0);
       s.params.width = 50;
@@ -47,7 +47,7 @@ export const EXPERIMENTS: Experiment[] = [
       'I = I₁ + I₂ + 2√(I₁I₂)·|γ(OPD/c)|·cos(2π·OPD/λ + φ₀), OPD = 2ΔL; tilt fringes are spaced λ/(2α). A multimode HeNe keeps |γ| ≈ 1 over 10–30 cm (Sam\'s Laser FAQ); beyond that the fringes vanish. Michelson 1887; Mandel & Wolf, Optical Coherence.',
     setup: (st) => {
       clear(st);
-      st.laser.angle = Math.PI / 4;
+      aimLaser(st, Math.PI / 4);
       st.laser.lambda = 632.8;
       addPart(st, 'beamsplitter', 250, 250, Math.PI / 4);
       addPart(st, 'mirror', 391, 391, Math.PI / 4 + 0.0004);
@@ -65,7 +65,7 @@ export const EXPERIMENTS: Experiment[] = [
       'Recording: I = |R+O|² = |R|² + |O|² + R*O + RO*; the cross terms carry the object phase. Fringe frequency f = (sinθR − sinθO)/λ. Reconstruction with R diffracts into the object wavefront (virtual image) and its conjugate (real image). Gabor, Nature 161, 777 (1948); Leith–Upatnieks, JOSA 52, 1123 (1962).',
     setup: (st) => {
       clear(st);
-      st.laser.angle = 0;
+      aimLaser(st, 0);
       st.laser.lambda = 632.8;
       addPart(st, 'beamsplitter', 140, 56, 0);
       const ap = addPart(st, 'aperture', 250, 56, 0);
@@ -90,7 +90,7 @@ export const EXPERIMENTS: Experiment[] = [
       'Deflection 2ΔΘ = 4Dω/c; screen displacement y = L·4Dω/c, so c = 4DωL/y. This bench scales 1 mm = 13.4 m of folded path, reproducing Fizeau\'s 8.6 km on 640 mm. Foucault 1862 (c = 298,000 km/s); Michelson–Pease–Pearson 1935 (299,774 km/s).',
     setup: (st) => {
       clear(st);
-      st.laser.angle = 0;
+      aimLaser(st, 0);
       st.laser.lambda = 632.8;
       const rm = addPart(st, 'rotmirror', 350, 56, -Math.PI / 4);
       rm.params.omega = 594;
@@ -110,7 +110,7 @@ export const EXPERIMENTS: Experiment[] = [
       'A lens performs an optical Fourier transform: at its back focal plane the field is FT of the aperture field; a pinhole there is a low-pass spatial filter; the second lens inverse-transforms the filtered spectrum. Goodman, Introduction to Fourier Optics ch. 6–8.',
     setup: (st) => {
       clear(st);
-      st.laser.angle = 0;
+      aimLaser(st, 0);
       st.laser.lambda = 632.8;
       const l1 = addPart(st, 'lensPCX', 156, 56, 0);
       l1.params.f = 50;
