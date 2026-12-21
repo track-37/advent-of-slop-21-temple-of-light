@@ -6,6 +6,7 @@ import {
   defaultParams,
   GRID_OFF,
   HOLE_PITCH,
+  HOLE_RADIUS,
   LASER_ANCHOR,
   makeState,
   partById,
@@ -150,12 +151,10 @@ for (const { kind, label } of BIN) {
   lab.textContent = label;
   b.append(cv, lab);
   b.addEventListener('click', () => {
-    const w = toWorld(state.camera, cw, ch, cw / 2, ch / 2);
-    const p = addPart(state, kind, w.x, w.y, 0);
-    const s = snapPoint(state, p.x, p.y);
-    p.x = s.x;
-    p.y = s.y;
-    updateInspector();
+    // tap-to-arm: the tile lights up, the ghost follows the pointer, the
+    // next bench tap places the part there (snapped to the hole grid)
+    state.armedKind = state.armedKind === kind ? null : kind;
+    updateArmedUI();
   });
   bin.appendChild(b);
 }
@@ -165,6 +164,37 @@ const inspector = document.createElement('div');
 inspector.id = 'inspector';
 app.appendChild(inspector);
 
+// tap-to-place chip
+const armchip = document.createElement('div');
+armchip.id = 'armchip';
+armchip.hidden = true;
+armchip.innerHTML = `
+  <span class="arm-hint">Placing</span>
+  <span id="armName" class="arm-name"></span>
+  <button id="armCancel" class="btn-steel sq" title="Cancel placing">✕</button>
+`;
+app.appendChild(armchip);
+const armName = $<HTMLElement>('armName');
+$<HTMLButtonElement>('armCancel').addEventListener('click', () => {
+  state.armedKind = null;
+  updateArmedUI();
+});
+
+function updateArmedUI(): void {
+  for (const el of bin.children) {
+    const t = el as HTMLElement;
+    t.setAttribute('aria-pressed', String(t.dataset.kind === state.armedKind));
+  }
+  if (state.armedKind === null) {
+    armchip.hidden = true;
+    canvas.classList.remove('arming');
+    return;
+  }
+  armName.textContent = KIND_NAMES[state.armedKind];
+  armchip.hidden = false;
+  canvas.classList.add('arming');
+}
+
 const help = document.createElement('div');
 help.id = 'help';
 help.hidden = true;
@@ -173,7 +203,8 @@ help.innerHTML = `
     <h2>Temple of light</h2>
     <p>A 1/4-20 optical breadboard, seen from above. The laser is fixed at the top-left corner — aim it with the rotate handle. Pick parts from the tray, drag them onto the bench, and the light follows real ray optics: mirrors reflect, lenses focus, cubes split, gratings diffract into orders, prisms bend, slits clip, screens catch.</p>
     <ul>
-      <li><b>Drag</b> a part to move it (Snap toggle locks it to holes)</li>
+      <li><b>Tap a tile</b> to arm it (it lights up blue), then <b>tap the bench</b> to place it there, snapped to the nearest hole; Esc or ✕ cancels, keys 1–9 arm quickly</li>
+      <li><b>Drag</b> a placed part to move it (Snap locks it to holes)</li>
       <li><b>Rotate handle</b> (the dot on the ring) turns the part</li>
       <li><b>Drag empty bench</b> to pan, wheel/pinch to zoom</li>
       <li><b>L</b> locks a part in place, <b>Del</b> removes it</li>
@@ -421,17 +452,20 @@ function clampZoom(z: number): number {
 // ------------------------------------------------------------- pointer ----
 
 interface Drag {
-  mode: 'none' | 'pan' | 'drag' | 'rotate';
+  mode: 'none' | 'pan' | 'drag' | 'rotate' | 'arm-press';
   part: Part | null;
   offX: number;
   offY: number;
   lastX: number;
   lastY: number;
+  downX: number;
+  downY: number;
 }
-const drag: Drag = { mode: 'none', part: null, offX: 0, offY: 0, lastX: 0, lastY: 0 };
+const drag: Drag = { mode: 'none', part: null, offX: 0, offY: 0, lastX: 0, lastY: 0, downX: 0, downY: 0 };
 const pointers = new Map<number, { x: number; y: number }>();
 let pinchDist = 0;
 let pinchZoom = 1;
+let hoverWorld: { x: number; y: number } | null = null;
 
 function partAt(w: { x: number; y: number }): Part | null {
   for (let i = state.parts.length - 1; i >= 0; i--) {
@@ -464,6 +498,18 @@ canvas.addEventListener('pointerdown', (e) => {
     pinchZoom = state.camera.zoom;
     drag.mode = 'none';
     drag.part = null;
+    return;
+  }
+  // armed for tap-to-place: this press becomes a placement unless it turns
+  // into a pan (move > 6 px) or a second finger (pinch)
+  if (state.armedKind !== null) {
+    drag.mode = 'arm-press';
+    drag.part = null;
+    drag.downX = e.clientX;
+    drag.downY = e.clientY;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+    hoverWorld = toWorld(state.camera, cw, ch, e.clientX, e.clientY);
     return;
   }
   const w = toWorld(state.camera, cw, ch, e.clientX, e.clientY);
@@ -502,6 +548,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  hoverWorld = toWorld(state.camera, cw, ch, e.clientX, e.clientY);
   if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) {
@@ -528,6 +575,16 @@ canvas.addEventListener('pointermove', (e) => {
   drag.lastY = e.clientY;
   const w = toWorld(state.camera, cw, ch, e.clientX, e.clientY);
   switch (drag.mode) {
+    case 'arm-press': {
+      // a drag while armed pans instead of placing
+      if (Math.hypot(e.clientX - drag.downX, e.clientY - drag.downY) > 6) {
+        drag.mode = 'pan';
+        state.camera.x -= dxPix / state.camera.zoom;
+        state.camera.y -= dyPix / state.camera.zoom;
+        camTouched = true;
+      }
+      break;
+    }
     case 'pan':
       state.camera.x -= dxPix / state.camera.zoom;
       state.camera.y -= dyPix / state.camera.zoom;
@@ -560,15 +617,27 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 function endPointer(e: PointerEvent): void {
+  const wasPress = drag.mode === 'arm-press';
   pointers.delete(e.pointerId);
   if (pointers.size < 2) pinchDist = 0;
   if (pointers.size === 0) {
+    if (wasPress && state.armedKind !== null) {
+      const w = toWorld(state.camera, cw, ch, e.clientX, e.clientY);
+      const s = snapPoint(state, w.x, w.y);
+      addPart(state, state.armedKind, s.x, s.y, 0);
+      state.armedKind = null;
+      updateArmedUI();
+      updateInspector();
+    }
     drag.mode = 'none';
     drag.part = null;
   }
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('pointerleave', () => {
+  hoverWorld = null;
+});
 
 canvas.addEventListener(
   'wheel',
@@ -600,9 +669,19 @@ window.addEventListener('keydown', (e) => {
       updateInspector();
     }
   } else if (e.key === 'Escape') {
+    if (state.armedKind !== null) {
+      state.armedKind = null;
+      updateArmedUI();
+    }
     state.selectedId = null;
     help.hidden = true;
     updateInspector();
+  } else if (e.key >= '1' && e.key <= '9') {
+    const entry = BIN[Number(e.key) - 1];
+    if (entry !== undefined) {
+      state.armedKind = entry.kind;
+      updateArmedUI();
+    }
   }
 });
 
@@ -689,6 +768,25 @@ function frame(ms: number): void {
   }
 
   for (const p of state.parts) drawPart(ctx, p, t, state.laserOn);
+  // tap-to-place ghost + target hole
+  if (state.armedKind !== null && hoverWorld !== null) {
+    const gs = snapPoint(state, hoverWorld.x, hoverWorld.y);
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    drawPart(
+      ctx,
+      { id: -1, kind: state.armedKind, x: gs.x, y: gs.y, angle: 0, locked: false, params: defaultParams(state.armedKind) },
+      t,
+    );
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,200,255,0.9)';
+    ctx.lineWidth = 1.5 / cam.zoom;
+    ctx.beginPath();
+    ctx.arc(gs.x, gs.y, HOLE_RADIUS * 2.4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   // live pattern strips on screens and plates (edge-on card view)
   for (const p of state.parts) {
     if (p.kind !== 'screen' && p.kind !== 'plate') continue;

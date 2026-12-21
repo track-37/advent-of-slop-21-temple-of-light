@@ -341,6 +341,18 @@ body {
   box-shadow: var(--shadow-press);
 }
 
+/* armed tile: the era's selected-segment blue */
+.tile[aria-pressed='true'] {
+  background: var(--tex-brush), linear-gradient(180deg, #9cc4e4, #6ea6d4);
+  border-color: #4a7ba8;
+  box-shadow: var(--shadow-press), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.tile[aria-pressed='true'] span {
+  color: #12304a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
 .tile canvas {
   width: 56px;
   height: 56px;
@@ -737,6 +749,52 @@ body {
   cursor: pointer;
 }
 
+/* ---- tap-to-place chip ---- */
+
+#armchip {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  background: var(--tex-brush), var(--tex-noise), var(--grad-steel);
+  border: 1px solid var(--steel-edge);
+  border-radius: 999px;
+  box-shadow: var(--shadow-raise);
+  z-index: 12;
+}
+
+#armchip[hidden] {
+  display: none;
+}
+
+.arm-hint {
+  font: 700 10px/1 var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6f767d;
+  text-shadow: var(--lp-on-light);
+}
+
+.arm-name {
+  font: 700 11px/1 var(--font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--steel-ink);
+  text-shadow: var(--lp-on-light);
+}
+
+#armchip .btn-steel {
+  padding: 6px 9px;
+}
+
+#bench.arming {
+  cursor: crosshair;
+}
+
 /* ---- mobile: tray + floating inspector, equal priority ---- */
 
 @media (max-width: 1100px) {
@@ -823,6 +881,10 @@ body {
   }
 
   #folio {
+    top: 82px;
+  }
+
+  #armchip {
     top: 82px;
   }
 }

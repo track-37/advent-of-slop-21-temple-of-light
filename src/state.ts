@@ -42,6 +42,8 @@ export interface AppState {
   laserOn: boolean;
   /** breadboard finish */
   finish: 'silver' | 'black';
+  /** kind armed for tap-to-place, null when idle */
+  armedKind: PartKind | null;
 }
 
 export function makeState(): AppState {
@@ -55,6 +57,7 @@ export function makeState(): AppState {
     showBeams: true,
     laserOn: true,
     finish: 'silver',
+    armedKind: null,
   };
 }
 
