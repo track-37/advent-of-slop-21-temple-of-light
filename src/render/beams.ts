@@ -23,11 +23,21 @@ export function drawRays(ctx: CanvasRenderingContext2D, rays: Ray[], refPower: n
     const wg = Math.round(255 * Math.min(1, G * 0.55 + 0.45));
     const wb = Math.round(255 * Math.min(1, B * 0.55 + 0.45));
     const w = Math.max(1.0, r.width);
+    // soft halo stays additive; the body paints over the background so the
+    // line keeps ONE colour across bright plate and dark holes (additive
+    // bodies turned every hole into a saturated dot along the beam)
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(${cr},${cg},${cb},${0.07 * inten})`;
+    ctx.lineWidth = w * 5;
+    ctx.beginPath();
+    ctx.moveTo(r.x0, r.y0);
+    ctx.lineTo(r.x1, r.y1);
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
     const passes: [number, string][] = [
-      [w * 5, `rgba(${cr},${cg},${cb},${0.07 * inten})`],
-      [w * 2.2, `rgba(${cr},${cg},${cb},${0.16 * inten})`],
-      [w, `rgba(${cr},${cg},${cb},${0.5 * inten})`],
-      [w * 0.45, `rgba(${wr},${wg},${wb},${0.85 * inten})`],
+      [w * 2.2, `rgba(${cr},${cg},${cb},${0.3 * inten})`],
+      [w, `rgba(${cr},${cg},${cb},${0.75 * inten})`],
+      [w * 0.45, `rgba(${wr},${wg},${wb},${0.9 * inten})`],
     ];
     for (const [lw, style] of passes) {
       ctx.strokeStyle = style;

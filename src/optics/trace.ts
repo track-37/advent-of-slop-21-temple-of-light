@@ -71,6 +71,7 @@ function elementHalfLen(part: Part): number {
     case 'colorFilter':
     case 'polarizer':
     case 'waveplate':
+    case 'diffuser':
       return 12.7;
     case 'aperture':
       return 10.5;
@@ -563,6 +564,35 @@ export function trace(state: {
               });
             }
           }
+          break;
+        }
+        case 'diffuser': {
+          // ground glass: scatter the beam into an in-plane fan so lenses
+          // downstream have a real bundle of rays to focus, not one ray
+          const spread = ((part.params.spread ?? 60) * Math.PI) / 180;
+          const N = 13;
+          if (gen < MAX_GEN - 1) {
+            for (let k = 0; k < N; k++) {
+              const a = -spread / 2 + (spread * k) / (N - 1);
+              const cs = Math.cos(a);
+              const sn = Math.sin(a);
+              queue.push({
+                x: hx + dx * EPS,
+                y: hy + dy * EPS,
+                dx: dx * cs - dy * sn,
+                dy: dx * sn + dy * cs,
+                amp: (amp * 0.9) / Math.sqrt(N),
+                phase,
+                power: (power * 0.81) / N,
+                width,
+                polar,
+                gen: gen + 1,
+                events: [],
+                rot: null,
+              });
+            }
+          }
+          absorbed = true;
           break;
         }
         case 'screen':

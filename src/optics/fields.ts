@@ -290,7 +290,10 @@ export function renderScreenView(
         let amp = h.amplitude;
         if (h.events.length === 0) {
           const w = Math.max(0.4, h.width);
+          // a point-like beam spot is round on the screen surface: the
+          // footprint Gaussian applies across BOTH visible axes
           amp *= Math.exp(-(x * x) / (2 * (w / 2) * (w / 2)));
+          amp *= Math.exp(-(z * z) / (2 * (w / 2) * (w / 2)));
         }
         for (const ev of h.events) {
           const d = Math.max(1, ev.dist);

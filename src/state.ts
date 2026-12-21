@@ -86,6 +86,8 @@ export function defaultParams(kind: PartKind): Record<string, number> {
       return { type: 2 }; // 1 = λ/2, 2 = λ/4
     case 'prism':
       return { apex: 60, glass: 0 }; // glass: 0 = N-BK7, 1 = fused silica
+    case 'diffuser':
+      return { spread: 60 };
     case 'screen':
       return { size: 120 };
     case 'plate':

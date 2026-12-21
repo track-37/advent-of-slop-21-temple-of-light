@@ -29,6 +29,8 @@ export function partRadius(kind: Part['kind']): number {
       return 56;
     case 'prism':
       return 18;
+    case 'diffuser':
+      return 17;
     default:
       return 17;
   }
@@ -165,6 +167,9 @@ export function drawPart(ctx: CanvasRenderingContext2D, part: Part, t: number, l
       break;
     case 'prism':
       drawPrism(ctx, part.params.glass ?? 0);
+      break;
+    case 'diffuser':
+      drawDiffuser(ctx);
       break;
     case 'beamDump':
       drawDump(ctx);
@@ -523,6 +528,22 @@ function drawPrism(ctx: CanvasRenderingContext2D, glass: number): void {
   ctx.font = '3.2px "Helvetica Neue", Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(glass === 0 ? 'N-BK7' : 'UVFS', 0, h * 0.34 + 5);
+}
+
+function drawDiffuser(ctx: CanvasRenderingContext2D): void {
+  mountPlate(ctx, 12, 28);
+  glassEl(ctx, 2.5, 25.4, 'rgba(225,232,240,0.30)');
+  // ground-glass speckle: deterministic frosted grain
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  for (let i = 0; i < 48; i++) {
+    const y = -12.7 + ((i * 7919) % 254) / 10;
+    const x = -1 + ((i * 104729) % 20) / 10;
+    ctx.fillRect(x, y, 0.55, 0.55);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.font = '3.2px "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('ground glass', 0, 17.5);
 }
 
 function drawDump(ctx: CanvasRenderingContext2D): void {

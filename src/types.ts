@@ -25,6 +25,7 @@ export type PartKind =
   | 'polarizer' // linear polarizer
   | 'waveplate' // zero-order λ/2 or λ/4
   | 'prism' // 60° equilateral prism
+  | 'diffuser' // ground-glass diffuser, scatters the beam into a fan
   | 'beamDump' // beam dump
   | 'screen' // projection screen
   | 'plate'; // holographic recording plate
