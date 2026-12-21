@@ -122,7 +122,7 @@ woodbar.innerHTML = `
   <span class="wb-label">Laser</span>
   <label class="ctl">Power <input id="power" type="range" min="0.5" max="50" step="0.5" value="5"><span class="lcd" id="powerVal">5.0 mW</span></label>
   <label class="ctl">λ <input id="lambda" class="spectrum" type="range" min="380" max="1100" step="0.1" value="632.8"><span class="lcd" id="lambdaVal">632.8 nm</span></label>
-  <label class="ctl">Coh <input id="coh" type="range" min="0.02" max="2" step="0.02" value="0.25"><span class="lcd" id="cohVal">0.25 m</span></label>
+  <label class="ctl coh">Coh <input id="coh" type="range" min="0.02" max="2" step="0.02" value="0.25"><span class="lcd" id="cohVal">0.25 m</span></label>
   <span class="spacer"></span>
   <button id="zoomOut" class="btn-steel sq" title="Zoom out">−</button>
   <span class="lcd" id="zoomVal">100%</span>
@@ -398,6 +398,16 @@ function resize(): void {
     state.camera.y = BENCH.h / 2;
   }
   zoomVal.textContent = `${Math.round((state.camera.zoom / fitZoom) * 100)}%`;
+  // mobile: stack the floating panels above the wood bar, whose height
+  // changes with wrapping — measure it instead of guessing offsets
+  if (cw <= 760) {
+    const bottom = Math.max(8, ch - woodbar.getBoundingClientRect().top + 8);
+    inspector.style.bottom = `${bottom}px`;
+    eyepiece.style.bottom = `${bottom}px`;
+  } else {
+    inspector.style.bottom = '';
+    eyepiece.style.bottom = '';
+  }
 }
 window.addEventListener('resize', resize);
 if (window.visualViewport) {

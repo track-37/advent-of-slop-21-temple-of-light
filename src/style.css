@@ -794,6 +794,15 @@ body {
     bottom: 92px;
   }
 
+  .ctl.coh {
+    display: none;
+  }
+
+  #inspector,
+  #eyepiece {
+    z-index: 13;
+  }
+
   #inspector {
     top: auto;
     bottom: 160px;
